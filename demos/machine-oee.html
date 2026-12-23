@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine OEE monitoring</title>
+<style>
+:root { color-scheme:light;
+  --page:#f4f5f7; --surface:#fff; --ink:#191919; --ink2:#5f6368; --rule:#e7e7e7; --axis:#c2c2c2; --wash:#f3f5f7;
+  --run:#257de0; --run-track:#e3edf9; --lost:#f47230; --off:#b4bac1; --focus:#257de0;
+  --good:#0aac23; --warn:#fbb315; --crit:#dc3c3d; --up:#006c10; --down:#b42324; --shadow:0 1px 2px rgba(16,24,40,.05); }
+@media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) { color-scheme:dark;
+  --page:#0d0e10; --surface:#191919; --ink:#efefef; --ink2:#a3a6aa; --rule:#303030; --axis:#474747; --wash:#232527;
+  --run:#338ced; --run-track:#23303f; --lost:#e76624; --off:#5b6067; --focus:#6aabf1; --up:#53c556; --down:#f08a8a; --shadow:none; } }
+:root[data-theme="dark"] { color-scheme:dark;
+  --page:#0d0e10; --surface:#191919; --ink:#efefef; --ink2:#a3a6aa; --rule:#303030; --axis:#474747; --wash:#232527;
+  --run:#338ced; --run-track:#23303f; --lost:#e76624; --off:#5b6067; --focus:#6aabf1; --up:#53c556; --down:#f08a8a; --shadow:none; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+.wrap { max-width:1280px; margin:0 auto; padding:28px 24px 56px; }
+h1 { font-size:24px; font-weight:650; letter-spacing:-.01em; margin:0; }
+h2 { font-size:16px; font-weight:600; margin:0; }
+h3 { font-size:13.5px; font-weight:600; margin:0 0 8px; }
+p { margin:0; }
+.sub { color:var(--ink2); font-size:13px; }
+button,select,input { font:inherit; font-size:13px; color:var(--ink); }
+button { cursor:pointer; }
+:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:20px; }
+.tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.btn,select,input { height:36px; background:var(--surface); border:1px solid var(--rule); border-radius:10px; padding:0 12px; }
+.btn:hover:not(:disabled),select:hover,input:hover { border-color:var(--axis); }
+.btn:disabled { opacity:.5; cursor:default; }
+.seg { display:inline-flex; gap:2px; padding:3px; height:36px; border:1px solid var(--rule); border-radius:10px; background:var(--surface); }
+.seg button { border:0; border-radius:7px; background:none; padding:0 12px; color:var(--ink2); white-space:nowrap; }
+.seg button:hover { color:var(--ink); }
+.seg button[aria-pressed="true"] { background:var(--ink); color:var(--surface); font-weight:600; }
+.panel { background:var(--surface); border:1px solid var(--rule); border-radius:16px; box-shadow:var(--shadow); padding:22px 24px; margin-bottom:20px; min-width:0; }
+.ph { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px 16px; margin-bottom:16px; }
+
+/* overview */
+.over { display:grid; grid-template-columns:minmax(260px,2fr) 3fr; gap:24px 48px; align-items:center; }
+.hero { font-size:60px; line-height:1.05; font-weight:650; letter-spacing:-.03em; margin:2px 0 4px; }
+.hero small { font-size:28px; font-weight:600; letter-spacing:0; }
+.say { margin-top:12px; max-width:46ch; }
+.up { color:var(--up); font-weight:600; } .down { color:var(--down); font-weight:600; }
+.tall { display:flex; gap:2px; height:28px; }
+.tall div { border-radius:4px; min-width:3px; overflow:hidden; color:#fff; font-size:12.5px; font-weight:600; line-height:28px; }
+.tall span { display:inline-block; padding:0 8px; white-space:nowrap; }
+.tall .run { background:var(--run); } .tall .lost { background:var(--lost); } .tall .off { background:var(--off); }
+.tall .Concerning { background:var(--crit); } .tall .Moderate { background:var(--warn); } .tall .Good { background:var(--good); }
+.tall .lost, .tall .off, .tall .Moderate, .tall .Good { color:#0b0b0b; }
+:root[data-theme="dark"] .tall .off { color:#fff; }
+.legend { display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:10px; color:var(--ink2); font-size:13px; }
+.sw { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:7px; }
+
+.two { display:grid; grid-template-columns:7fr 6fr; gap:20px; }
+.half { grid-template-columns:1fr 1fr; }
+.stack { display:grid; gap:22px; }
+.ln { display:inline-block; width:18px; margin-right:7px; border-top:2px solid var(--ink); vertical-align:4px; } .ln.dash { border-top:1.5px dashed var(--ink2); }
+.pscroll { overflow-x:auto; } .pscroll svg { min-width:460px; }
+.pbar { fill:var(--lost); } .pbar.tail { opacity:.45; }
+#pareto .hit { cursor:pointer; } #pareto .hit:hover, #pareto .hit[aria-pressed="true"] { fill:var(--ink2); fill-opacity:.1; }
+
+/* machine list: as tall as the details panel, scrolls inside */
+.listp { display:flex; flex-direction:column; } #list { flex:1; contain:size; overflow-y:auto; margin:0 -12px; padding:2px 12px; }
+.mrow { display:grid; grid-template-columns:112px 1fr 58px 100px; gap:14px; align-items:center; width:calc(100% + 24px); margin:0 -12px; padding:8px 12px; min-height:46px;
+  border:0; border-radius:10px; background:none; text-align:left; }
+.mrow:hover { background:var(--wash); }
+.mrow[aria-pressed="true"] { background:var(--wash); box-shadow:inset 0 0 0 1.5px var(--run); }
+.mrow .nm { line-height:1.25; } .mrow .nm span { display:block; font-size:12px; color:var(--ink2); }
+.meter { position:relative; display:block; height:10px; border-radius:4px; background:var(--run-track); }
+.meter i { display:block; height:100%; border-radius:4px; background:var(--run); }
+.meter::after { content:""; position:absolute; left:75%; top:-4px; bottom:-4px; border-left:1.5px dashed var(--ink2); }
+.r { text-align:right; font-variant-numeric:tabular-nums; }
+.chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; white-space:nowrap; }
+.chip i { width:16px; height:16px; border-radius:50%; font:700 11px/16px system-ui,sans-serif; text-align:center; color:#fff; }
+.chip .Good { background:var(--good); } .chip .Moderate { background:var(--warn); color:#0b0b0b; } .chip .Concerning { background:var(--crit); }
+
+/* selected machine */
+.fact { display:flex; align-items:flex-start; gap:10px 14px; flex-wrap:wrap; padding-bottom:18px; margin-bottom:18px; border-bottom:1px solid var(--rule); }
+.fact > div { min-width:74px; } .fact b { display:block; font-size:22px; line-height:1.3; font-weight:650; }
+.fact .main b { font-size:32px; line-height:1; margin:3px 0 1px; }
+.fact span { display:block; font-size:12.5px; color:var(--ink2); } .fact .up { display:inline; color:var(--up); } .fact .down { display:inline; color:var(--down); }
+.fact > i { font-style:normal; font-size:18px; color:var(--ink2); padding-top:21px; }
+.bar { display:grid; grid-template-columns:150px 1fr 74px; gap:12px; align-items:center; padding:5px 0; width:100%; min-height:32px; border:0; background:none; text-align:left; font-size:14px; }
+.bar u { display:block; height:14px; text-decoration:none; } .bar u i { display:block; height:100%; min-width:2px; border-radius:0 4px 4px 0; background:var(--lost); }
+.bar.off u i { background:var(--off); }
+button.bar { border-radius:8px; padding:5px 10px; margin:0 -10px; width:calc(100% + 20px); }
+button.bar:hover { background:var(--wash); } button.bar[aria-pressed="true"] { background:var(--wash); box-shadow:inset 0 0 0 1.5px var(--ink2); }
+.block { margin-top:20px; } h3.block { margin-top:24px; }
+svg { display:block; width:100%; height:auto; } svg text { font:12px system-ui,sans-serif; fill:var(--ink2); }
+svg .hit { fill:transparent; } svg .hit:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
+
+/* tables */
+.scroll { overflow-x:auto; margin:0 -24px; padding:0 24px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th,td { padding:9px 10px; text-align:left; border-bottom:1px solid var(--rule); white-space:nowrap; }
+th { font-weight:600; font-size:12.5px; color:var(--ink2); vertical-align:bottom; }
+.n { text-align:right; font-variant-numeric:tabular-nums; }
+.main > thead button { border:0; background:none; padding:0; font-size:12.5px; font-weight:600; color:var(--ink2); text-align:inherit; }
+.main > thead button:hover { color:var(--ink); }
+.main > thead th { white-space:normal; }
+.main > tbody > tr:not(.subr):hover > td { background:var(--wash); }
+.main > tfoot td { font-weight:600; border-bottom:0; }
+.main td small { display:block; color:var(--ink2); font-size:12px; font-weight:400; line-height:1.2; }
+.subr > td { background:var(--wash); padding:16px; white-space:normal; }
+.subr table { background:var(--surface); border-radius:10px; }
+.subr tr:last-child td { border-bottom:0; } .subr tr.hl td { font-weight:600; }
+.x { width:30px; height:30px; padding:0; border-radius:8px; font-size:16px; line-height:1; }
+.empty { padding:28px; text-align:center; color:var(--ink2); }
+details summary { cursor:pointer; font-weight:600; font-size:16px; }
+pre { font:13px/1.8 ui-monospace,Consolas,monospace; white-space:pre-wrap; margin:14px 0; }
+#tip { position:fixed; z-index:9; display:none; pointer-events:none; max-width:270px; padding:9px 12px; background:var(--surface); border:1px solid var(--axis); border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.16); font-size:12.5px; }
+#tip div:first-child { font-weight:600; }
+[hidden] { display:none !important; }
+@media (max-width:960px) { .over,.two { grid-template-columns:1fr; } .two { gap:0; } #list { flex:none; contain:none; max-height:440px; } }
+@media (max-width:560px) { .wrap { padding:20px 14px 40px; } .panel { padding:18px 16px; } .scroll { margin:0 -16px; padding:0 16px; }
+  .mrow { grid-template-columns:82px 1fr 50px 22px; gap:10px; } .mrow .chip span { display:none; } .mrow .chip { justify-self:end; }
+  .bar { grid-template-columns:128px 1fr 64px; gap:8px; } .fact { display:grid; grid-template-columns:1fr 1fr; } .fact > i { display:none; } #detail svg text { font-size:16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div><h1>Machine OEE monitoring</h1><p class="sub">Three flexible packaging plants, sample data</p></div>
+    <div class="tools">
+      <div class="seg" id="unit" role="group" aria-label="Plant">
+        <button type="button" data-v="" aria-pressed="true">All plants</button><button type="button" data-v="Plant A" aria-pressed="false">Plant A</button><button type="button" data-v="Plant B" aria-pressed="false">Plant B</button><button type="button" data-v="Plant C" aria-pressed="false">Plant C</button>
+      </div>
+      <select id="month" aria-label="Month"></select>
+      <button class="btn" id="theme" type="button">Dark mode</button>
+    </div>
+  </header>
+
+  <section class="panel over" id="over" aria-label="Overview"></section>
+
+  <div class="two">
+    <section class="panel listp">
+      <div class="ph"><div><h2 id="lh"></h2><p class="sub">Dashed line: 75%, where Good starts. Select a machine for details.</p></div></div>
+      <div id="list"></div>
+    </section>
+    <section class="panel" id="detail" aria-live="polite"></section>
+  </div>
+
+  <div class="two half">
+    <section class="panel">
+      <div class="ph"><div><h2>NPT breakdown</h2><p class="sub">Hours by cause. Select a cause to see its machines in the table below.</p></div></div>
+      <div class="stack" id="npt"></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><div><h2>NPT Pareto</h2><p class="sub" id="pSay"></p></div></div>
+      <div class="legend" style="margin:0 0 12px"><span><i class="sw" style="background:var(--lost)"></i>Share of unplanned NPT</span><span><i class="ln"></i>Running total</span><span><i class="ln dash"></i>80%</span></div>
+      <div class="pscroll" id="pareto"></div>
+    </section>
+  </div>
+
+  <section class="panel" id="master">
+    <div class="ph">
+      <div><h2>Machine master table</h2><p class="sub">Open a row to see every cause behind its stops.</p></div>
+      <div class="tools">
+        <button class="btn" id="clear" type="button" hidden></button>
+        <input type="search" id="q" placeholder="Search machine" aria-label="Search machine">
+        <select id="status" aria-label="Status"><option value="">All statuses</option><option>Concerning</option><option>Moderate</option><option>Good</option></select>
+        <button class="btn" id="all" type="button">Expand all</button>
+      </div>
+    </div>
+    <div class="scroll"><table class="main"><thead id="mh"></thead><tbody id="mb"></tbody><tfoot id="mf"></tfoot></table></div>
+  </section>
+
+  <details class="panel">
+    <summary>How OEE is calculated</summary>
+<pre>Net planned hours = 22 h × working days − planned stops
+Availability %    = run hours ÷ net planned hours (100% at most)
+Efficiency %      = production kg ÷ (run hours × attainable kg/hr)
+Rejection %       = rejected kg ÷ (production kg + rejected kg)
+OEE %             = Efficiency × Availability × (100 − Rejection) ÷ 10,000</pre>
+    <p class="sub">Planned stops (job changeover, roll change, cleaning, planned maintenance) are taken out of the planned hours first, so they never lower OEE. Only unplanned stops do.</p>
+    <p class="sub" style="margin-top:8px"><b>Concerning:</b> OEE below 50%, availability below 70% or rejection above 4%. <b>Moderate:</b> OEE or availability below 75%. <b>Good:</b> everything else. Averages are simple averages of the machines shown.</p>
+  </details>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+/* ---------- sample data: six months, latest last ---------- */
+var MONTHS = [["Jun",25],["Jul",26],["Aug",25],["Sep",26],["Oct",25],["Nov",25]];
+var YEAR = 2026, FULL = {Jun:"June", Jul:"July", Aug:"August", Sep:"September", Oct:"October", Nov:"November"};
+var PLANNED = ["Job changeover","Roll change","Cleaning","Planned maintenance"];
+// c: cause -> [hours, stops] in the latest month; per month f: unplanned stop factor, e: efficiency change, j: rejection change
+var MACHINES = [
+  {id:"BF-01", type:"Blown film", unit:"Plant A", att:180, eff:94, rej:2.1, f:[2.6,2.2,1.9,1.5,1.2,1], e:[-7,-6,-4,-3,-1,0], j:[.9,.8,.6,.5,.2,0],
+   c:{"Job changeover":[18,12],"Cleaning":[8,8],"Planned maintenance":[6,1],"Mechanical fault":[9,4],"Power failure":[5,6]}},
+  {id:"BF-02", type:"Blown film", unit:"Plant A", att:150, eff:84, rej:3.2, f:[.8,.9,.85,.9,1.05,1], e:[3,2,2,1,-1,0], j:[-.3,-.2,-.2,-.2,.3,0],
+   c:{"Job changeover":[26,17],"Cleaning":[10,9],"Planned maintenance":[6,1],"Mechanical fault":[38,9],"Power failure":[5,6],"Waiting for material":[14,7]}},
+  {id:"BF-03", type:"Blown film", unit:"Plant A", att:240, eff:66, rej:5.4, f:[.4,.45,.55,.65,.8,1], e:[14,13,10,8,4,0], j:[-2.3,-2.1,-1.8,-1.6,-.8,0],
+   c:{"Job changeover":[31,19],"Cleaning":[12,10],"Planned maintenance":[8,1],"Mechanical fault":[78,15],"Electrical fault":[29,8],"Power failure":[5,6],"Waiting for material":[18,9]}},
+  {id:"PR-01", type:"Printing", unit:"Plant A", att:160, eff:90, rej:3.4, f:[2.4,2.1,1.9,1.6,1.3,1], e:[-9,-8,-6,-4,-2,0], j:[1.4,1.2,1,.5,.4,0],
+   c:{"Job changeover":[52,31],"Cleaning":[16,15],"Planned maintenance":[6,1],"Web break":[12,18],"Electrical fault":[7,3],"Power failure":[5,6]}},
+  {id:"SL-01", type:"Slitting", unit:"Plant A", att:260, eff:91, rej:1.4, f:[1.6,1.3,1.5,1.1,1,1], e:[-3,-2,-3,-2,0,0], j:[.4,.3,.3,.2,.1,0],
+   c:{"Roll change":[24,66],"Job changeover":[14,15],"Planned maintenance":[4,1],"Web break":[5,8],"No operator":[6,2]}},
+  {id:"PR-02", type:"Printing", unit:"Plant B", att:130, eff:79, rej:4.6, f:[1.5,1.4,1.2,1.1,1.05,1], e:[-6,-5,-3,-2,-1,0], j:[1.2,1,.8,.6,.3,0],
+   c:{"Job changeover":[68,38],"Cleaning":[22,19],"Planned maintenance":[6,1],"Web break":[27,36],"Mechanical fault":[12,5],"Waiting for material":[16,8],"No operator":[9,3]}},
+  {id:"LM-01", type:"Lamination", unit:"Plant B", att:200, eff:93, rej:1.9, f:[1.8,1.5,1.3,1.15,.95,1], e:[-4,-4,-3,-2,1,0], j:[.5,.4,.4,.3,-.1,0],
+   c:{"Job changeover":[22,16],"Roll change":[14,40],"Cleaning":[8,7],"Web break":[6,9],"Power failure":[4,5]}},
+  {id:"LM-02", type:"Lamination", unit:"Plant B", att:170, eff:83, rej:2.8, f:[.7,.75,.8,.85,.95,1], e:[4,4,3,3,1,0], j:[-.5,-.4,-.3,-.3,0,0],
+   c:{"Job changeover":[28,18],"Roll change":[16,44],"Cleaning":[9,8],"Planned maintenance":[10,2],"Mechanical fault":[21,6],"Waiting for material":[33,14]}},
+  {id:"SL-02", type:"Slitting", unit:"Plant B", att:210, eff:82, rej:2.2, f:[1.3,1.2,1.2,1.1,1.15,1], e:[-3,-2,-2,-1,-2,0], j:[.3,.2,.2,.1,.2,0],
+   c:{"Roll change":[26,70],"Job changeover":[17,18],"Mechanical fault":[15,5],"No operator":[22,7],"Power failure":[4,5]}},
+  {id:"BM-01", type:"Bag making", unit:"Plant B", att:90, eff:76, rej:3.7, f:[1.5,1.45,1.3,1.2,1.1,1], e:[-6,-5,-4,-3,-2,0], j:[.9,.7,.6,.4,.2,0],
+   c:{"Job changeover":[20,14],"Cleaning":[7,7],"Mechanical fault":[47,21],"Electrical fault":[18,7],"Waiting for material":[12,6],"No operator":[14,5]}},
+  {id:"LM-03", type:"Lamination", unit:"Plant A", att:190, eff:88, rej:2.4, f:[1.7,1.6,1.4,1.2,1.1,1], e:[-5,-4,-4,-2,-1,0], j:[.6,.5,.4,.2,.1,0],
+   c:{"Job changeover":[24,17],"Roll change":[15,42],"Cleaning":[8,8],"Planned maintenance":[6,1],"Web break":[10,14],"Electrical fault":[8,3],"Power failure":[5,6]}},
+  {id:"BF-04", type:"Blown film", unit:"Plant B", att:200, eff:91, rej:2.6, f:[1.4,1.4,1.2,1.2,1.05,1], e:[-4,-3,-3,-1,-1,0], j:[.5,.4,.3,.2,.1,0],
+   c:{"Job changeover":[21,14],"Cleaning":[9,8],"Planned maintenance":[8,1],"Mechanical fault":[16,5],"Waiting for material":[7,4],"Power failure":[4,5]}},
+  {id:"BF-05", type:"Blown film", unit:"Plant C", att:220, eff:92, rej:1.8, f:[2.1,1.8,1.6,1.4,1.1,1], e:[-6,-5,-4,-2,-1,0], j:[.8,.6,.5,.3,.1,0],
+   c:{"Job changeover":[19,13],"Cleaning":[9,8],"Planned maintenance":[8,1],"Mechanical fault":[11,4],"Electrical fault":[6,2],"Power failure":[7,8]}},
+  {id:"PR-03", type:"Printing", unit:"Plant C", att:150, eff:85, rej:3.1, f:[1.6,1.5,1.3,1.25,1.1,1], e:[-7,-6,-4,-3,-1,0], j:[.9,.8,.6,.3,.2,0],
+   c:{"Job changeover":[58,34],"Cleaning":[18,16],"Planned maintenance":[6,1],"Web break":[21,29],"Waiting for material":[19,9],"No operator":[11,4],"Power failure":[7,8]}},
+  {id:"PR-04", type:"Printing", unit:"Plant C", att:140, eff:78, rej:3.8, f:[.5,.55,.65,.75,.9,1], e:[8,7,5,4,2,0], j:[-1,-.8,-.6,-.4,-.2,0],
+   c:{"Job changeover":[64,36],"Cleaning":[20,18],"Planned maintenance":[8,1],"Web break":[49,61],"Mechanical fault":[46,12],"Electrical fault":[31,9],"Waiting for material":[24,11]}},
+  {id:"LM-04", type:"Lamination", unit:"Plant C", att:180, eff:90, rej:2.2, f:[1.5,1.3,1.35,1.1,1.1,1], e:[-3,-3,-2,-2,0,0], j:[.4,.4,.2,.2,.1,0],
+   c:{"Job changeover":[23,16],"Roll change":[13,37],"Cleaning":[8,7],"Web break":[9,12],"No operator":[10,4],"Power failure":[7,8]}},
+  {id:"SL-03", type:"Slitting", unit:"Plant C", att:240, eff:89, rej:1.6, f:[1.2,1.25,1.1,1.1,.95,1], e:[-2,-2,-1,-1,1,0], j:[.2,.2,.1,.1,0,0],
+   c:{"Roll change":[25,68],"Job changeover":[15,16],"Planned maintenance":[4,1],"Mechanical fault":[8,3],"No operator":[13,5],"Power failure":[7,8]}},
+  {id:"BM-02", type:"Bag making", unit:"Plant C", att:95, eff:81, rej:3.3, f:[1.4,1.3,1.3,1.15,1.05,1], e:[-5,-4,-3,-3,-1,0], j:[.7,.6,.4,.3,.1,0],
+   c:{"Job changeover":[18,13],"Cleaning":[7,7],"Planned maintenance":[6,1],"Mechanical fault":[29,13],"Electrical fault":[12,5],"No operator":[17,6]}}
+];
+
+/* ---------- OEE logic: planned stops leave the planned hours first ---------- */
+var RULE = {dailyHours:22, good:75, crit:50, rejMax:4, avaLow:75, avaCrit:70};
+function r2(v) { return Math.round(v * 100) / 100; }
+function sum(a, f) { return a.reduce(function (t, x) { return t + f(x); }, 0); }
+function hrs(a) { return sum(a, function (c) { return c.h; }); }
+function calc(m, k) {
+  var causes = Object.keys(m.c).map(function (name) {
+    var p = PLANNED.indexOf(name) >= 0, f = p ? 1 + (m.f[k] - 1) * .15 : m.f[k];
+    return {name:name, planned:p, h:Math.round(m.c[name][0] * f * 10) / 10, n:Math.max(1, Math.round(m.c[name][1] * f))};
+  }).sort(function (a, b) { return a.planned - b.planned || b.h - a.h; });
+  var s = {m:m, id:m.id, unit:m.unit, type:m.type, att:m.att, causes:causes};
+  s.sched = RULE.dailyHours * MONTHS[k][1];
+  s.plan = hrs(causes.filter(function (c) { return c.planned; }));
+  s.npt = hrs(causes.filter(function (c) { return !c.planned; }));
+  s.net = Math.max(s.sched - s.plan, 0);
+  s.run = s.net - s.npt;
+  var rej = m.rej + m.j[k], kg = s.run * m.att * (m.eff + m.e[k]) / 100, rejKg = kg * rej / (100 - rej);
+  s.mt = kg / 1000; s.out = kg / s.run;
+  s.eff = r2(kg / (s.run * m.att) * 100);
+  s.ava = Math.min(r2(s.run / s.net * 100), 100);
+  s.rej = r2(rejKg / (kg + rejKg) * 100);
+  s.oee = r2(s.eff * (100 - s.rej) * s.ava / 10000);
+  s.why = [];
+  if (s.oee < RULE.good) s.why.push("low OEE");
+  if (s.rej > RULE.rejMax) s.why.push("high rejection");
+  if (s.ava < RULE.avaLow) s.why.push("low availability");
+  s.status = s.rej > RULE.rejMax || s.oee < RULE.crit || s.ava < RULE.avaCrit ? "Concerning" : s.why.length ? "Moderate" : "Good";
+  s.cause = causes[0].name;
+  // the points between OEE and 100%
+  s.loss = [["Unplanned stops", 100 - s.ava], ["Slow running", s.ava * (100 - s.eff) / 100], ["Rejected output", s.ava * s.eff * s.rej / 10000]];
+  return s;
+}
+
+/* ---------- helpers ---------- */
+var st = {k:MONTHS.length - 1, unit:"", sel:"BF-03", cause:"", q:"", status:"", sort:"oee", dir:1, open:{"BF-03":true}};
+function el(id) { return document.getElementById(id); }
+function fx(v, d) { d = d === undefined ? 1 : d; return v.toLocaleString("en-US", {minimumFractionDigits:d, maximumFractionDigits:d}); }
+function tip(a) { return ' data-tip="' + a.join("|") + '"'; }
+function chip(s) { return '<span class="chip"><i class="' + s + '" aria-hidden="true">' + {Good:"✓", Moderate:"!", Concerning:"×"}[s] + "</i><span>" + s + "</span></span>"; }
+function delta(now, was, unit, lowGood) {
+  var x = Math.round((now - was) * 10) / 10;
+  return x === 0 ? "no change" : '<span class="' + ((x > 0) !== !!lowGood ? "up" : "down") + '">' + (x > 0 ? "▲ " : "▼ ") + fx(Math.abs(x)) + unit + "</span>";
+}
+function byOee(a, b) { return a.oee - b.oee; }
+function rows(k) { return MACHINES.filter(function (m) { return !st.unit || m.unit === st.unit; }).map(function (m) { return calc(m, k); }); }
+function avgOf(R, key) { return sum(R, function (s) { return s[key]; }) / R.length; }
+function timeBar(run, npt, plan) {
+  var t = run + npt + plan;
+  return '<div class="tall">' + [["run","Running",run],["lost","Unplanned stops",npt],["off","Planned stops, not counted",plan]].map(function (p) {
+    return p[2] ? '<div class="' + p[0] + '" tabindex="0" style="flex:' + p[2] + ' 1 0"' + tip([p[1], fx(p[2]) + " h", fx(p[2] / t * 100) + "% of scheduled hours"]) + ' aria-label="' + p[1] + " " + fx(p[2]) + ' hours"><span>' + fx(p[2], 0) + " h</span></div>" : "";
+  }).join("") + "</div>";
+}
+
+/* ---------- view ---------- */
+function statusBar(R) {
+  var G = ["Concerning", "Moderate", "Good"].map(function (k) { return [k, R.filter(function (s) { return s.status === k; }).sort(byOee)]; });
+  return '<div class="tall">' + G.filter(function (g) { return g[1].length; }).map(function (g) {
+    return '<div class="' + g[0] + '" style="flex:' + g[1].length + '"' + tip([g[0] + ": " + g[1].length + " of " + R.length + " machines"].concat(g[1].map(function (s) { return s.id + ": OEE " + fx(s.oee) + "%"; }))) + "><span>" + g[1].length + "</span></div>";
+  }).join("") + '</div><div class="legend">' + G.map(function (g) { return chip(g[0]); }).join("") + "</div>";
+}
+function renderOver(R, P) {
+  var oee = avgOf(R, "oee"), low = R.slice().sort(byOee)[0], crit = R.filter(function (s) { return s.status === "Concerning"; });
+  var run = sum(R, function (s) { return s.run; }), npt = sum(R, function (s) { return s.npt; }), plan = sum(R, function (s) { return s.plan; });
+  var top = causeTotals(R, false)[0];
+  el("over").innerHTML = '<div><h2>Average OEE</h2><p class="hero">' + fx(oee) + "<small>%</small></p><p>" + (P ? delta(oee, avgOf(P, "oee"), " pts") + ' <span class="sub">vs ' + FULL[MONTHS[st.k - 1][0]] + "</span>" : '<span class="sub">First month of data</span>') +
+    '</p><p class="say">' + (crit.length ? "<b>" + crit.length + " of " + R.length + " machines " + (crit.length === 1 ? "is" : "are") + " concerning.</b> " : "<b>No machine is concerning.</b> ") +
+    low.id + " is lowest at " + fx(low.oee) + "%. The biggest unplanned stop is " + top.name.toLowerCase() + ", " + fx(top.h, 0) + " h.</p></div>" +
+    "<div><h3>Machines by OEE status</h3>" + statusBar(R) +
+    '<h3 class="block">Where the scheduled hours went</h3>' + timeBar(run, npt, plan) +
+    '<div class="legend"><span><i class="sw" style="background:var(--run)"></i>Running</span><span><i class="sw" style="background:var(--lost)"></i>Unplanned stops (NPT, lowers OEE)</span><span><i class="sw" style="background:var(--off)"></i>Planned stops (not counted)</span></div></div>';
+}
+
+function renderList(R) {
+  el("lh").textContent = R.length + " machines, lowest OEE first";
+  el("list").innerHTML = R.slice().sort(byOee).map(function (s) {
+    return '<button type="button" class="mrow" data-id="' + s.id + '" aria-pressed="' + (s.id === st.sel) + '"' + tip([s.id + " " + s.type, "Availability " + fx(s.ava) + "%", "Efficiency " + fx(s.eff) + "%", "Rejection " + fx(s.rej) + "%"]) + '><span class="nm"><b>' + s.id + "</b><span>" + s.type +
+      '</span></span><span class="meter"><i style="width:' + Math.min(s.oee, 100) + '%"></i></span><b class="r">' + fx(s.oee) + "%</b>" + chip(s.status) + "</button>";
+  }).join("");
+}
+
+function trend(m) {
+  var W = 520, H = 150, l = 48, r = 16, t = 16, b = 26, n = MONTHS.length, V = MONTHS.map(function (_, k) { return calc(m, k).oee; });
+  function x(i) { return l + 14 + i * (W - l - r - 28) / (n - 1); }
+  function y(v) { return t + (H - t - b) * (1 - v / 100); }
+  var o = '<svg viewBox="0 0 ' + W + " " + H + '" role="group" aria-label="OEE by month for ' + m.id + '">';
+  [0, 50, 100].forEach(function (v) { o += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--' + (v ? "rule" : "axis") + ')"/><text x="' + (l - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "%</text>"; });
+  o += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + y(75) + '" y2="' + y(75) + '" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/>';
+  o += '<path fill="none" stroke="var(--run)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="' + V.map(function (v, i) { return (i ? "L" : "M") + x(i) + " " + y(v); }).join("") + '"/>';
+  V.forEach(function (v, i) {
+    var on = i === st.k, w = (W - l - r) / n;
+    o += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="' + (on ? 6 : 4) + '" fill="var(--run)" stroke="var(--surface)" stroke-width="2"/><text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle"' + (on ? ' style="fill:var(--ink);font-weight:600"' : "") + ">" + MONTHS[i][0] + "</text>";
+    o += '<rect class="hit" tabindex="0" x="' + (x(i) - w / 2) + '" y="0" width="' + w + '" height="' + H + '"' + tip([FULL[MONTHS[i][0]] + " " + YEAR, "OEE " + fx(v) + "%", "Good starts at 75%"]) + ' aria-label="' + MONTHS[i][0] + " " + fx(v) + '%"/>';
+  });
+  return o + "</svg>";
+}
+
+function renderDetail(R) {
+  var s = R.filter(function (x) { return x.id === st.sel; })[0], p = st.k ? calc(s.m, st.k - 1) : null;
+  function f(label, v, was, cls) { return '<div class="' + (cls || "") + '"><span>' + label + "</span><b>" + fx(v) + "%</b><span>" + (p ? delta(v, was, " pts") : "") + "</span></div>"; }
+  var L = s.loss.slice().sort(function (a, b) { return b[1] - a[1]; });
+  el("detail").innerHTML = '<div class="ph"><div><h2>' + s.id + ", " + s.type + '</h2><p class="sub">' + s.unit + (s.why.length ? ". Flagged for " + s.why.join(", ") : ". All figures within limits") + "</p></div>" + chip(s.status) + "</div>" +
+    '<div class="fact">' + f("OEE", s.oee, p && p.oee, "main") + "<i>=</i>" + f("Availability", s.ava, p && p.ava) + "<i>×</i>" + f("Efficiency", s.eff, p && p.eff) + "<i>×</i>" + f("Good output", 100 - s.rej, p && 100 - p.rej) + "</div>" +
+    "<h3>What keeps it from 100%</h3>" + L.map(function (a) {
+      return '<div class="bar"><span>' + a[0] + '</span><u><i style="width:' + a[1] / L[0][1] * 100 + '%"></i></u><span class="r">' + fx(a[1]) + " pts</span></div>";
+    }).join("") +
+    '<div class="block"><h3>Hours</h3>' + timeBar(s.run, s.npt, s.plan) + '<p class="sub" style="margin-top:8px">' + fx(s.sched, 0) + " h scheduled − " + fx(s.plan) + " h planned stops = " + fx(s.net) + " h net. It ran " + fx(s.run) + " h.</p></div>" +
+    '<div class="block"><h3>OEE by month <span class="sub" style="font-weight:400">(dashed line: Good from 75%)</span></h3>' + trend(s.m) + "</div>";
+}
+
+function causeTotals(R, planned) {
+  var by = {};
+  R.forEach(function (s) { s.causes.forEach(function (c) {
+    if (c.planned !== planned) return;
+    var b = by[c.name] || (by[c.name] = {name:c.name, h:0, n:0, m:[]}); b.h += c.h; b.n += c.n; b.m.push([s.id, c.h]);
+  }); });
+  return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.h - a.h; });
+}
+function renderNpt(R) {
+  var U = causeTotals(R, false), P = causeTotals(R, true), max = Math.max(U[0].h, P[0].h);   // both lists share one scale
+  function col(L, title, note, cls) {
+    return "<div><h3>" + title + ", " + fx(hrs(L), 0) + ' h</h3><p class="sub" style="margin-bottom:8px">' + note + "</p>" + L.map(function (c) {
+      var top = c.m.sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3).map(function (x) { return x[0] + ": " + fx(x[1]) + " h"; });
+      return '<button type="button" class="bar ' + cls + '" data-c="' + c.name + '" aria-pressed="' + (st.cause === c.name) + '"' + tip([c.name, c.n + " stops, " + fx(c.h / hrs(L) * 100) + "% of this group"].concat(top)) + "><span>" + c.name +
+        '</span><u><i style="width:' + c.h / max * 100 + '%"></i></u><span class="r">' + fx(c.h) + " h</span></button>";
+    }).join("") + "</div>";
+  }
+  el("npt").innerHTML = col(U, "Unplanned stops", "These lower availability and OEE.", "") + col(P, "Planned stops", "Taken out of planned hours, so OEE is not affected.", "off");
+}
+
+// share and running total are both % of unplanned NPT, so one axis serves both
+function renderPareto(R) {
+  var L = causeTotals(R, false), T = hrs(L), W = 560, H = 400, l = 44, r = 8, t = 16, b = 46, w = (W - l - r) / L.length, run = 0, cut = -1;
+  function y(v) { return t + (H - t - b) * (1 - v / 100); }
+  L.forEach(function (c, i) { c.p = c.h / T * 100; run += c.p; c.cum = run; if (cut < 0 && run >= 79.95) cut = i; });
+  el("pSay").textContent = (cut ? "The top " + (cut + 1) + " of " + L.length + " causes make" : "One cause makes") + " up " + fx(L[cut].cum, 0) + "% of unplanned NPT. Fix these first; the rest are faded.";
+  var o = '<svg viewBox="0 0 ' + W + " " + H + '" role="group" aria-label="Pareto of unplanned NPT causes">', pts = "", dots = "", hits = "";
+  [0, 20, 40, 60, 80, 100].forEach(function (v) {
+    o += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--' + (v ? "rule" : "axis") + ')"/><text x="' + (l - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "%</text>";
+  });
+  L.forEach(function (c, i) {
+    var x = l + w * (i + .5), top = y(c.p), q = Math.min(4, y(0) - top), k = c.name.lastIndexOf(" ");
+    o += '<path class="pbar' + (i > cut ? " tail" : "") + '" d="M' + (x - 12) + " " + y(0) + "V" + (top + q) + "q0 " + -q + " " + q + " " + -q + "h" + (24 - 2 * q) + "q" + q + " 0 " + q + " " + q + "V" + y(0) + 'Z"/>' +
+      '<text x="' + x + '" y="' + (H - 27) + '" text-anchor="middle">' + c.name.slice(0, k) + '</text><text x="' + x + '" y="' + (H - 11) + '" text-anchor="middle">' + c.name.slice(k + 1) + "</text>";
+    pts += (i ? "L" : "M") + x + " " + y(c.cum);
+    dots += '<circle cx="' + x + '" cy="' + y(c.cum) + '" r="4.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/>';
+    if (i === 0 || i === cut) dots += '<text x="' + x + '" y="' + (y(c.cum) - 11) + '" text-anchor="middle" style="fill:var(--ink);font-weight:600">' + fx(c.cum, 0) + "%</text>";
+    hits += '<rect class="hit" role="button" tabindex="0" data-c="' + c.name + '" aria-pressed="' + (st.cause === c.name) + '" x="' + (l + w * i) + '" y="' + t + '" width="' + w + '" height="' + (H - t) + '" rx="8"' +
+      tip([c.name, fx(c.h) + " h, " + c.n + " stops", "Share: " + fx(c.p) + "%", "Running total: " + fx(c.cum) + "%"]) + ' aria-label="' + c.name + ", " + fx(c.p) + "%, running total " + fx(c.cum) + '%"/>';
+  });
+  o += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + y(80) + '" y2="' + y(80) + '" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/>';
+  el("pareto").innerHTML = o + '<path d="' + pts + '" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' + dots + hits + "</svg>";
+}
+
+function columns() {
+  return [["id","Machine"],["att","Attainable kg/hr",1,0],["out","Output kg/hr",1,1],["mt","Production MT",1,1],["plan","Planned stops h",1,1],["net","Net planned h",1,1],["npt","Unplanned NPT h",1,1],
+    ["ava","Availa- bility %",1,1],["eff","Effi- ciency %",1,1],["rej","Rejec- tion %",1,1],["oee","OEE %",1,1], st.cause ? ["pick", st.cause + " h",1,1] : ["cause","Main unplanned cause"], ["status","Status"]].map(function (c) { c[1] = c[1].replace("- ", ""); return c; });
+}
+function tableRows(R) {
+  R.forEach(function (s) { s.pick = hrs(s.causes.filter(function (c) { return c.name === st.cause; })); });
+  return R.filter(function (s) { return (!st.status || s.status === st.status) && (!st.cause || s.pick > 0) && (s.id + " " + s.type).toLowerCase().indexOf(st.q) >= 0; })
+    .sort(function (a, b) { var x = a[st.sort], y = b[st.sort]; return st.dir * (typeof x === "number" ? x - y : x.localeCompare(y)) || a.id.localeCompare(b.id); });
+}
+function causeTable(s) {
+  return '<table><thead><tr><th>Cause</th><th>Type</th><th class="n">Hours</th><th class="n">Stops</th><th class="n">Hours per stop</th><th class="n">Availability lost</th></tr></thead><tbody>' + s.causes.map(function (c) {
+    return "<tr" + (c.name === st.cause ? ' class="hl"' : "") + '><td><i class="sw" style="background:var(--' + (c.planned ? "off" : "lost") + ')"></i>' + c.name + "</td><td>" + (c.planned ? "Planned" : "Unplanned") + '</td><td class="n">' + fx(c.h) + '</td><td class="n">' + c.n + '</td><td class="n">' + fx(c.h / c.n) +
+      '</td><td class="n">' + (c.planned ? '<span class="sub">not counted</span>' : fx(c.h / s.net * 100) + " pts") + "</td></tr>";
+  }).join("") + "</tbody></table>";
+}
+function renderTable(R) {
+  var L = tableRows(R), C = columns(), span = C.length + 1;
+  el("clear").hidden = !st.cause; el("clear").textContent = "Cause: " + st.cause + " ×"; el("clear").setAttribute("aria-label", "Clear cause filter " + st.cause);
+  el("mh").innerHTML = "<tr>" + C.map(function (c) {
+    var on = st.sort === c[0];
+    return "<th" + (c[2] ? ' class="n"' : "") + ' aria-sort="' + (on ? (st.dir > 0 ? "ascending" : "descending") : "none") + '"><button type="button" data-s="' + c[0] + '">' + c[1] + (on ? (st.dir > 0 ? " ↑" : " ↓") : "") + "</button></th>";
+  }).join("") + '<th aria-label="Causes"></th></tr>';
+  el("all").disabled = !L.length;
+  el("all").textContent = L.length && L.every(function (s) { return st.open[s.id]; }) ? "Collapse all" : "Expand all";
+  if (!L.length) { el("mb").innerHTML = '<tr><td class="empty" colspan="' + span + '">No machine matches. Clear the search or filters.</td></tr>'; el("mf").innerHTML = ""; return; }
+  el("mb").innerHTML = L.map(function (s) {
+    var o = !!st.open[s.id];
+    return "<tr>" + C.map(function (c) {
+      var v = c[2] ? fx(s[c[0]], c[3]) : s[c[0]];
+      if (c[0] === "id") v = "<b>" + v + "</b><small>" + s.unit + "</small>";
+      if (c[0] === "oee") v = "<b>" + v + "</b>";
+      if (c[0] === "status") v = chip(v);
+      return "<td" + (c[2] ? ' class="n"' : "") + ">" + v + "</td>";
+    }).join("") + '<td><button type="button" class="btn x" data-x="' + s.id + '" aria-expanded="' + o + '" aria-label="Causes for ' + s.id + '">' + (o ? "−" : "+") + "</button></td></tr>" +
+      (o ? '<tr class="subr"><td colspan="' + span + '">' + causeTable(s) + "</td></tr>" : "");
+  }).join("");
+  function tot(k) { return '<td class="n">' + fx(sum(L, function (s) { return s[k]; })) + "</td>"; }
+  function avg(k) { return '<td class="n">' + fx(avgOf(L, k)) + "</td>"; }
+  el("mf").innerHTML = '<tr><td colspan="3">Total / average, ' + L.length + (L.length === 1 ? " machine" : " machines") + "</td>" + tot("mt") + tot("plan") + tot("net") + tot("npt") + avg("ava") + avg("eff") + avg("rej") + avg("oee") + (st.cause ? tot("pick") : "<td></td>") + '<td colspan="2"></td></tr>';
+}
+
+// a bar label that does not fit is hidden; the tooltip and the text below still give the value
+function fit() { document.querySelectorAll(".tall div").forEach(function (d) { var s = d.firstChild; s.style.visibility = s.offsetWidth > d.clientWidth ? "hidden" : ""; }); }
+function render() {
+  var R = rows(st.k);
+  if (!R.some(function (s) { return s.id === st.sel; })) st.sel = R.slice().sort(byOee)[0].id;
+  el("tip").style.display = "none";
+  renderOver(R, st.k ? rows(st.k - 1) : null); renderList(R); renderDetail(R); renderNpt(R); renderPareto(R); renderTable(R); fit();
+}
+
+/* ---------- events ---------- */
+// rendering replaces the clicked button, so focus moves to its successor
+function on(id, attr, fn) {
+  el(id).addEventListener("click", function (e) {
+    var b = e.target.closest("[" + attr + "]"); if (!b) return;
+    var v = b.getAttribute(attr); fn(v); render();
+    var n = el(id).querySelector("[" + attr + '="' + v + '"]'); if (n) n.focus({preventScroll:true});
+  });
+}
+function setCause(v) { st.cause = st.cause === v ? "" : v; st.sort = st.cause ? "pick" : "oee"; st.dir = st.cause ? -1 : 1; }
+on("list", "data-id", function (v) { st.sel = v; });
+on("npt", "data-c", setCause);
+on("pareto", "data-c", setCause);
+el("pareto").addEventListener("keydown", function (e) {
+  if ((e.key === "Enter" || e.key === " ") && e.target.hasAttribute("data-c")) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", {bubbles:true})); }
+});
+on("mb", "data-x", function (v) { st.open[v] = !st.open[v]; });
+on("mh", "data-s", function (v) { if (st.sort === v) st.dir *= -1; else { st.sort = v; st.dir = 1; } });
+on("unit", "data-v", function (v) { st.unit = v; el("unit").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.v === v); }); });
+el("clear").addEventListener("click", function () { setCause(st.cause); render(); el("q").focus({preventScroll:true}); });
+el("month").innerHTML = MONTHS.map(function (m, i) { return '<option value="' + i + '"' + (i === st.k ? " selected" : "") + ">" + FULL[m[0]] + " " + YEAR + "</option>"; }).reverse().join("");
+el("month").addEventListener("change", function () { st.k = +this.value; render(); });
+el("q").addEventListener("input", function () { st.q = this.value.trim().toLowerCase(); render(); });
+el("status").addEventListener("change", function () { st.status = this.value; render(); });
+el("all").addEventListener("click", function () {
+  var L = tableRows(rows(st.k)), open = L.every(function (s) { return st.open[s.id]; });
+  L.forEach(function (s) { st.open[s.id] = !open; }); render();
+});
+function isDark() { var t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
+function themeLabel() { el("theme").textContent = isDark() ? "Light mode" : "Dark mode"; }
+el("theme").addEventListener("click", function () { document.documentElement.dataset.theme = isDark() ? "light" : "dark"; themeLabel(); });
+themeLabel();
+
+function place(x, y) { var t = el("tip"); t.style.left = Math.max(8, Math.min(x + 14, innerWidth - t.offsetWidth - 8)) + "px"; t.style.top = (y + 16 + t.offsetHeight > innerHeight ? y - t.offsetHeight - 10 : y + 16) + "px"; }
+function show(e, x, y) {
+  var b = e.target.closest && e.target.closest("[data-tip]"), t = el("tip");
+  if (!b) { t.style.display = "none"; return; }
+  t.replaceChildren.apply(t, b.getAttribute("data-tip").split("|").map(function (s) { var d = document.createElement("div"); d.textContent = s; return d; }));
+  t.style.display = "block"; place(x, y);
+}
+document.addEventListener("mouseover", function (e) { show(e, e.clientX, e.clientY); });
+document.addEventListener("mousemove", function (e) { if (el("tip").style.display === "block") place(e.clientX, e.clientY); });
+document.addEventListener("focusin", function (e) { if (!e.target.matches(":focus-visible")) return; var r = e.target.getBoundingClientRect(); show(e, r.left, r.bottom - 10); });
+document.addEventListener("focusout", function () { el("tip").style.display = "none"; });
+addEventListener("resize", fit);
+render();
+</script>
+<a href="../#work" style="position:fixed;left:16px;bottom:16px;z-index:9999;background:#ffcf24;color:#17181a;font:600 14px/1 system-ui,sans-serif;padding:13px 16px;border-radius:4px;text-decoration:none;box-shadow:0 1px 4px rgba(0,0,0,.3)">Back to portfolio</a>
+</body>
+</html>

@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Depot Stock Balancing · Dashboard</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10); --wash: #f3f4f5;
+  --s1: #257de0;
+  --short: #dc3c3d; --mid: #efefef; --over: #257de0;
+  --a1: #84b9f3; --a2: #338ced; --a3: #1b64be; --a4: #0e3d7e;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+  --good-text: #006c10; --bad-text: #b42324;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10); --wash: #222324;
+    --s1: #338ced; --short: #eb6263; --mid: #383838; --over: #338ced;
+    --a1: #1757ac; --a2: #2370cd; --a3: #519ced; --a4: #9dc8f7;
+    --good-text: #53c556; --bad-text: #f08a8a;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10); --wash: #222324;
+  --s1: #338ced; --short: #eb6263; --mid: #383838; --over: #338ced;
+  --a1: #1757ac; --a2: #2370cd; --a3: #519ced; --a4: #9dc8f7;
+  --good-text: #53c556; --bad-text: #f08a8a;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--ink); min-height: 100vh;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px 28px 48px; }
+.wrap { max-width: 1200px; margin: 0 auto; }
+h1 { font-size: 22px; font-weight: 650; margin: 0; }
+h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+.sub { color: var(--ink-2); font-size: 13px; margin: 2px 0 0; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 600; border: 1px solid var(--ring); border-radius: 999px;
+  padding: 2px 10px; color: var(--ink-2); background: var(--surface); margin-top: 8px; }
+.btn { font: inherit; font-size: 12.5px; border: 1px solid var(--ring); background: var(--surface); color: var(--ink);
+  border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--axis); }
+.btn:focus-visible, select:focus-visible, .tab:focus-visible { outline: 2px solid var(--s1); outline-offset: 1px; }
+
+/* tabs */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--grid); margin-bottom: 18px; flex-wrap: wrap; }
+.tab { font: inherit; font-size: 13.5px; background: none; border: 0; border-bottom: 2px solid transparent;
+  color: var(--ink-2); padding: 8px 12px; cursor: pointer; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--s1); font-weight: 600; }
+.page { display: none; }
+.page.on { display: block; }
+
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+.card .sub { margin-bottom: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+
+/* KPI tiles */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+@media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+.kpi { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
+.kpi .lbl { font-size: 12.5px; color: var(--ink-2); }
+.kpi .num { font-size: 26px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.kpi .chg { font-size: 12.5px; margin-top: 4px; color: var(--ink-2); }
+.kpi .chg b { font-weight: 600; }
+.up { color: var(--good-text); } .down { color: var(--bad-text); }
+
+/* filters */
+.filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-bottom: 12px; }
+.f label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+.f select { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--ring); border-radius: 8px; padding: 6px 8px; min-width: 130px; }
+
+/* bar chart (horizontal) */
+.hbar { display: grid; grid-template-columns: 80px 1fr 44px; gap: 8px 10px; align-items: center; font-size: 13px; }
+.hbar .track { height: 18px; position: relative; }
+.hbar .bar { height: 100%; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 2px; }
+.hbar .v { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.hbar .row-hit { display: contents; }
+
+/* heatmap */
+.heat { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 12.5px; }
+.heat th { font-weight: 600; color: var(--ink-2); text-align: center; padding: 4px; }
+.heat th.rl { text-align: left; white-space: nowrap; }
+.heat th.rl span { font-weight: 400; color: var(--ink-2); }
+.heat td { text-align: center; padding: 8px 4px; border-radius: 4px; font-variant-numeric: tabular-nums; cursor: default; }
+.heat td:hover { outline: 2px solid var(--ink); outline-offset: -2px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin-top: 12px; align-items: center; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+
+/* tables */
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.t th { text-align: left; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--grid); padding: 8px; font-size: 12.5px; }
+table.t td { border-bottom: 1px solid var(--grid); padding: 8px; font-variant-numeric: tabular-nums; }
+table.t td.n, table.t th.n { text-align: right; }
+table.t tr:hover td { background: var(--wash); }
+.pill { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--ring); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+/* stacked ageing bars */
+.stack { display: grid; grid-template-columns: 80px 1fr 70px; gap: 10px; align-items: center; font-size: 13px; margin-bottom: 8px; }
+.stack .bars { display: flex; height: 22px; gap: 2px; }
+.stack .seg { height: 100%; }
+.stack .seg:last-child { border-radius: 0 4px 4px 0; }
+.stack .v { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* tooltip */
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ring);
+  border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; z-index: 10; max-width: 260px; }
+#tip b { font-weight: 600; }
+
+/* how it works */
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+@media (max-width: 960px) { .steps { grid-template-columns: 1fr 1fr; } }
+.step { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px; }
+.step .no { width: 26px; height: 26px; border-radius: 50%; background: var(--s1); color: #fff; font-weight: 600;
+  display: grid; place-items: center; font-size: 13px; margin-bottom: 8px; }
+.step p, .card p, .card li { color: var(--ink-2); font-size: 13.5px; margin: 0; }
+.card ul { margin: 6px 0 0; padding-left: 18px; }
+.card li { margin-bottom: 4px; }
+.formula { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--wash); border-radius: 8px; padding: 10px 12px; margin: 8px 0 0; color: var(--ink); }
+.note { font-size: 12px; color: var(--ink-2); margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+
+  <div class="head">
+    <div>
+      <h1>Depot Stock Balancing</h1>
+      <p class="sub">Right stock, right depot — move extra stock to where it is short.</p>
+      <span class="tag">Sample data · names masked</span>
+    </div>
+    <button class="btn" id="theme" type="button">Dark mode</button>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-p="overview">Overview</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="cover">Stock cover</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="transfers">Transfers</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="ageing">Stock age</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="how">How it works</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <section class="page on" id="overview">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="card">
+        <h2>Stock-out days by depot</h2>
+        <p class="sub">Days in the last 30 when at least one item was empty</p>
+        <div class="hbar" id="soChart"></div>
+      </div>
+      <div class="card">
+        <h2>What needs attention</h2>
+        <p class="sub">Quick summary from today's stock</p>
+        <ul id="attn"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- COVER HEATMAP -->
+  <section class="page" id="cover">
+    <div class="card">
+      <h2>Days of cover: depot × item</h2>
+      <p class="sub">How many days today's stock will last at normal sales. Red = running short, blue = too much.</p>
+      <div class="filters">
+        <div class="f"><label for="clsSel">Item class</label>
+          <select id="clsSel"><option value="all">All classes</option><option>A</option><option>B</option><option>C</option></select></div>
+      </div>
+      <div style="overflow-x:auto"><table class="heat" id="heat"></table></div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--short)"></span>Short (below safety)</span>
+        <span><span class="sw" style="background:var(--mid);border:1px solid var(--ring)"></span>OK (safety to target)</span>
+        <span><span class="sw" style="background:var(--over)"></span>Excess (above target)</span>
+        <span>Darker = further from OK</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Cover rules by item class</h3>
+      <table class="t" style="max-width:520px">
+        <thead><tr><th>Class</th><th>Meaning</th><th class="n">Safety (days)</th><th class="n">Target (days)</th></tr></thead>
+        <tbody id="rules"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TRANSFERS -->
+  <section class="page" id="transfers">
+    <div class="kpis" id="tKpis"></div>
+    <div class="card">
+      <h2>This week's transfer list</h2>
+      <p class="sub">Each short depot gets stock from the nearest depot that has extra. Quantity tops it up to target cover.</p>
+      <div style="overflow-x:auto"><table class="t" id="tTable"></table></div>
+    </div>
+  </section>
+
+  <!-- AGEING -->
+  <section class="page" id="ageing">
+    <div class="kpis" id="aKpis"></div>
+    <div class="card">
+      <h2>Finished stock age by depot</h2>
+      <p class="sub">Stock value (Tk lakh) split by how long it has been in the depot</p>
+      <div id="ageChart"></div>
+      <div class="legend" id="ageLegend"></div>
+    </div>
+    <div class="card">
+      <h3>Table view</h3>
+      <div style="overflow-x:auto"><table class="t" id="ageTable"></table></div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="page" id="how">
+    <div class="card">
+      <h2>The problem</h2>
+      <p>One depot runs out of an item while another depot holds months of the same item. Dealers wait, or buy from a competitor. Money sits in stock that is not selling.</p>
+    </div>
+
+    <h2 style="margin:4px 0 10px">How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="no">1</div><h3>Collect data</h3><p>Stock by item and depot, daily sales, past transfers, and distance between depots.</p></div>
+      <div class="step"><div class="no">2</div><h3>Find days of cover</h3><p>How many days the stock will last if sales stay normal.</p></div>
+      <div class="step"><div class="no">3</div><h3>Mark short and excess</h3><p>Below safety days = short. Above target days = excess.</p></div>
+      <div class="step"><div class="no">4</div><h3>Match them</h3><p>Send extra stock from the nearest depot to the short one, at the lowest freight cost.</p></div>
+      <div class="step"><div class="no">5</div><h3>Act weekly</h3><p>Share the transfer list every week and track the KPIs.</p></div>
+    </div>
+
+    <div class="grid2" style="margin-top:16px">
+      <div class="card">
+        <h3>The simple maths</h3>
+        <div class="formula">Days of cover = Stock ÷ Average daily sales</div>
+        <div class="formula">Short = cover below safety days</div>
+        <div class="formula">Excess = cover above target days</div>
+        <div class="formula">Transfer qty = smaller of (what short depot needs, what excess depot can spare)</div>
+      </div>
+      <div class="card">
+        <h3>How it helps</h3>
+        <ul>
+          <li><b>Fewer stock-outs</b> — dealers get what they order, so sales are not lost.</li>
+          <li><b>Less money stuck</b> — extra stock moves to where it sells.</li>
+          <li><b>Less old stock</b> — items sell before they age past 90 days.</li>
+          <li><b>Lower freight</b> — always ship from the nearest depot.</li>
+          <li><b>Smarter dispatch</b> — the factory sends stock based on depot cover, not on request.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>Who uses it</h3>
+        <ul>
+          <li><b>Depot managers</b> — see what to send and what to receive.</li>
+          <li><b>Supply chain team</b> — approve the weekly transfer list.</li>
+          <li><b>Sales team</b> — know which items are short before dealers ask.</li>
+          <li><b>Management</b> — track stock-outs, excess value and fill rate.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>KPIs to track (before → after)</h3>
+        <ul>
+          <li>Stock-out days per depot</li>
+          <li>Excess stock value (Tk)</li>
+          <li>Old stock above 90 days</li>
+          <li>Fill rate to dealers (% of order lines delivered in full)</li>
+        </ul>
+        <p style="margin-top:10px">Tools: SQL for data, Python (pandas) for analysis, Power BI or a web app for this dashboard.</p>
+      </div>
+    </div>
+  </section>
+
+  <p class="note">All figures are sample data for demonstration. Depot and item names are masked.</p>
+</div>
+<div id="tip" role="tooltip"></div>
+</div>
+
+<script>
+/* ---------- sample data ---------- */
+const DEPOTS = ["Depot A","Depot B","Depot C","Depot D","Depot E","Depot F"];
+const RULES = { A:{safety:7,target:21,desc:"Fast moving"}, B:{safety:10,target:30,desc:"Regular"}, C:{safety:14,target:45,desc:"Slow moving"} };
+// item, class, unit price (Tk), avg daily sales per depot, stock per depot
+const ITEMS = [
+  {id:"SKU-101", cls:"A", price:850,  ads:[40,32,25,18,22,15], stock:[120,960,610,90,400,60]},
+  {id:"SKU-102", cls:"A", price:1200, ads:[30,28,20,16,12,10], stock:[700,140,90,420,600,210]},
+  {id:"SKU-103", cls:"A", price:640,  ads:[55,40,30,20,25,18], stock:[1100,220,150,520,980,300]},
+  {id:"SKU-204", cls:"B", price:2100, ads:[12,10,8,6,7,5],     stock:[80,520,200,40,180,320]},
+  {id:"SKU-205", cls:"B", price:1750, ads:[15,12,10,8,9,6],    stock:[480,90,640,300,60,170]},
+  {id:"SKU-206", cls:"B", price:980,  ads:[20,18,14,10,12,8],  stock:[560,500,120,780,330,90]},
+  {id:"SKU-307", cls:"C", price:3400, ads:[4,3,3,2,2,1],       stock:[60,300,240,20,40,150]},
+  {id:"SKU-308", cls:"C", price:2600, ads:[5,4,3,3,2,2],       stock:[400,40,90,260,120,30]},
+];
+// road distance between depots (km)
+const KM = [
+  [0,120,260,310,180,400],
+  [120,0,170,240,150,330],
+  [260,170,0,140,210,190],
+  [310,240,140,0,160,120],
+  [180,150,210,160,0,250],
+  [400,330,190,120,250,0]];
+const FREIGHT_PER_UNIT_KM = 0.06; // Tk
+const STOCKOUT_DAYS = [9,3,6,11,4,8]; // last 30 days
+const FILL_RATE = {before:86, after:94}; // % – after = expected
+const AGE = { // Tk lakh: 0-30, 31-60, 61-90, >90 days
+  "Depot A":[42,18,9,6], "Depot B":[38,22,14,17], "Depot C":[30,15,10,8],
+  "Depot D":[25,11,6,4], "Depot E":[33,19,12,13], "Depot F":[18,9,7,11]};
+const AGE_LBL = ["0–30 days","31–60 days","61–90 days","Over 90 days"];
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString("en-IN");
+const tk = n => n >= 1e5 ? "Tk " + (n/1e5).toFixed(1) + " lakh" : "Tk " + fmt(n);
+const cover = (it,d) => it.stock[d] / it.ads[d];
+function state(it,d){ const c=cover(it,d), r=RULES[it.cls]; return c<r.safety?"short":c>r.target?"excess":"ok"; }
+const tip = $("#tip");
+function showTip(e,html){ tip.innerHTML=html; tip.style.display="block"; moveTip(e); }
+function moveTip(e){ const w=tip.offsetWidth; let x=e.clientX+14; if(x+w>innerWidth-8) x=e.clientX-w-14; tip.style.left=x+"px"; tip.style.top=(e.clientY+14)+"px"; }
+function hideTip(){ tip.style.display="none"; }
+function hover(el,html){ el.addEventListener("mouseenter",e=>showTip(e,html)); el.addEventListener("mousemove",moveTip); el.addEventListener("mouseleave",hideTip); }
+
+/* ---------- transfer engine ---------- */
+function planTransfers(items){
+  const moves=[];
+  items.forEach(it=>{
+    const r=RULES[it.cls];
+    const spare=it.stock.map((s,d)=>Math.max(0, s - r.target*it.ads[d]));
+    const need=it.stock.map((s,d)=> cover(it,d)<r.safety ? r.target*it.ads[d]-s : 0);
+    need.map((n,d)=>({n,d})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n).forEach(({n,d:to})=>{
+      let left=n, cur=it.stock[to];
+      [...DEPOTS.keys()].filter(f=>spare[f]>0).sort((a,b)=>KM[to][a]-KM[to][b]).forEach(from=>{
+        if(left<=0||spare[from]<=0) return;
+        const q=Math.floor(Math.min(left,spare[from]));
+        if(q<=0) return;
+        spare[from]-=q; left-=q;
+        moves.push({item:it.id, cls:it.cls, from, to, qty:q, km:KM[from][to],
+          cost:q*KM[from][to]*FREIGHT_PER_UNIT_KM, value:q*it.price,
+          coverBefore:cur/it.ads[to], coverAfter:(cur+q)/it.ads[to]});
+        cur+=q;
+      });
+    });
+  });
+  return moves;
+}
+function applyMoves(items,moves){
+  const copy=items.map(it=>({...it,stock:[...it.stock]}));
+  moves.forEach(m=>{ const it=copy.find(i=>i.id===m.item); it.stock[m.from]-=m.qty; it.stock[m.to]+=m.qty; });
+  return copy;
+}
+function summary(items){
+  let short=0, excessVal=0;
+  items.forEach(it=>DEPOTS.forEach((_,d)=>{
+    const st=state(it,d); if(st==="short") short++;
+    if(st==="excess") excessVal += (it.stock[d]-RULES[it.cls].target*it.ads[d])*it.price;
+  }));
+  return {short, excessVal};
+}
+const MOVES = planTransfers(ITEMS);
+const BEFORE = summary(ITEMS), AFTER = summary(applyMoves(ITEMS,MOVES));
+
+/* ---------- KPI tile ---------- */
+function tile(lbl,num,chg){ return `<div class="kpi"><div class="lbl">${lbl}</div><div class="num">${num}</div><div class="chg">${chg||""}</div></div>`; }
+function change(before,after,goodIfLower,unit=""){
+  const better = goodIfLower ? after<before : after>before;
+  return `After transfers: <b class="${better?"up":"down"}">${after}${unit}</b>`;
+}
+
+/* ---------- overview ---------- */
+function renderOverview(){
+  const totalSO = STOCKOUT_DAYS.reduce((a,b)=>a+b,0);
+  const aged = Object.values(AGE).reduce((a,v)=>a+v[3],0);
+  $("#kpis").innerHTML =
+    tile("Stock-out days (all depots, 30d)", totalSO, `Worst: ${DEPOTS[STOCKOUT_DAYS.indexOf(Math.max(...STOCKOUT_DAYS))]}`) +
+    tile("Excess stock value", tk(BEFORE.excessVal), `After transfers: <b class="up">${tk(AFTER.excessVal)}</b>`) +
+    tile("Old stock (over 90 days)", "Tk " + aged + " lakh", `${Math.round(aged/Object.values(AGE).flat().reduce((a,b)=>a+b,0)*100)}% of all depot stock`) +
+    tile("Fill rate to dealers", FILL_RATE.before+"%", `Expected after: <b class="up">${FILL_RATE.after}%</b>`);
+
+  const max = Math.max(...STOCKOUT_DAYS);
+  $("#soChart").innerHTML = DEPOTS.map((d,i)=>`<span>${d}</span><div class="track"><div class="bar" data-i="${i}" style="width:${STOCKOUT_DAYS[i]/max*100}%"></div></div><span class="v">${STOCKOUT_DAYS[i]} d</span>`).join("");
+  document.querySelectorAll("#soChart .bar").forEach(b=>{ const i=+b.dataset.i;
+    hover(b.parentElement, `<b>${DEPOTS[i]}</b><br>${STOCKOUT_DAYS[i]} stock-out days in last 30`); });
+
+  const topExcess = [], topShort=[];
+  ITEMS.forEach(it=>DEPOTS.forEach((d,i)=>{ const s=state(it,i), c=cover(it,i);
+    if(s==="short") topShort.push({t:`${it.id} at ${d}`, c}); if(s==="excess") topExcess.push({t:`${it.id} at ${d}`, c}); }));
+  topShort.sort((a,b)=>a.c-b.c); topExcess.sort((a,b)=>b.c-a.c);
+  $("#attn").innerHTML = `
+    <li><b>${BEFORE.short}</b> item–depot pairs are short today. After the suggested transfers: <b class="up">${AFTER.short}</b>.</li>
+    <li>Most urgent: <b>${topShort[0].t}</b> — only ${topShort[0].c.toFixed(1)} days left.</li>
+    <li>Most excess: <b>${topExcess[0].t}</b> — ${Math.round(topExcess[0].c)} days of stock.</li>
+    <li><b>${MOVES.length}</b> transfers suggested this week, freight about <b>${tk(MOVES.reduce((a,m)=>a+m.cost,0))}</b>.</li>
+    <li>Depot B and Depot F hold the most stock older than 90 days.</li>`;
+}
+
+/* ---------- heatmap ---------- */
+function cellColor(it,d){
+  const c=cover(it,d), r=RULES[it.cls];
+  if(c<r.safety){ const k=Math.min(1,(r.safety-c)/r.safety); return {bg:`color-mix(in oklab, var(--short) ${35+k*65}%, var(--mid))`, dark:k>0.45}; }
+  if(c>r.target){ const k=Math.min(1,(c-r.target)/(r.target*1.5)); return {bg:`color-mix(in oklab, var(--over) ${30+k*70}%, var(--mid))`, dark:k>0.4}; }
+  return {bg:"var(--mid)", dark:false};
+}
+function renderHeat(){
+  const cls=$("#clsSel").value;
+  const rows=ITEMS.filter(it=>cls==="all"||it.cls===cls);
+  let h=`<thead><tr><th class="rl">Item</th>${DEPOTS.map(d=>`<th>${d}</th>`).join("")}</tr></thead><tbody>`;
+  rows.forEach(it=>{
+    h+=`<tr><th class="rl">${it.id} <span>· ${it.cls}</span></th>`;
+    DEPOTS.forEach((_,d)=>{ const col=cellColor(it,d);
+      h+=`<td data-i="${it.id}" data-d="${d}" style="background:${col.bg};color:${col.dark?"#fff":"var(--ink)"}">${Math.round(cover(it,d))}</td>`; });
+    h+="</tr>";
+  });
+  $("#heat").innerHTML=h+"</tbody>";
+  document.querySelectorAll("#heat td").forEach(td=>{
+    const it=ITEMS.find(i=>i.id===td.dataset.i), d=+td.dataset.d, r=RULES[it.cls], s=state(it,d);
+    const word={short:"Short",ok:"OK",excess:"Excess"}[s];
+    hover(td, `<b>${it.id} · ${DEPOTS[d]}</b><br>Cover: <b>${cover(it,d).toFixed(1)} days</b> (${word})<br>Stock: ${fmt(it.stock[d])} · Sales/day: ${it.ads[d]}<br>Safety ${r.safety} d · Target ${r.target} d`);
+  });
+}
+$("#rules").innerHTML = Object.entries(RULES).map(([k,r])=>`<tr><td>${k}</td><td>${r.desc}</td><td class="n">${r.safety}</td><td class="n">${r.target}</td></tr>`).join("");
+
+/* ---------- transfers ---------- */
+function renderTransfers(){
+  const cost=MOVES.reduce((a,m)=>a+m.cost,0), val=MOVES.reduce((a,m)=>a+m.value,0);
+  $("#tKpis").innerHTML =
+    tile("Transfers this week", MOVES.length, `${fmt(MOVES.reduce((a,m)=>a+m.qty,0))} units in total`) +
+    tile("Stock value moved", tk(val), "Goes from excess to short depots") +
+    tile("Freight cost", tk(cost), `${(cost/val*100).toFixed(1)}% of value moved`) +
+    tile("Short item–depot pairs", BEFORE.short, change(BEFORE.short,AFTER.short,true));
+  $("#tTable").innerHTML = `<thead><tr><th>#</th><th>Item</th><th>From</th><th>To</th><th class="n">Qty</th><th class="n">Distance</th><th class="n">Freight</th><th class="n">Cover at receiving depot</th></tr></thead><tbody>` +
+    MOVES.map((m,i)=>`<tr><td>${i+1}</td><td>${m.item} <span style="color:var(--ink-2)">· ${m.cls}</span></td><td>${DEPOTS[m.from]}</td><td>${DEPOTS[m.to]}</td>
+      <td class="n">${fmt(m.qty)}</td><td class="n">${m.km} km</td><td class="n">${tk(m.cost)}</td>
+      <td class="n"><span class="${m.coverBefore<RULES[m.cls].safety?"down":""}">${m.coverBefore.toFixed(1)} d</span> → <span class="up">${m.coverAfter.toFixed(1)} d</span></td></tr>`).join("") + "</tbody>";
+}
+
+/* ---------- ageing ---------- */
+function renderAgeing(){
+  const cols=["var(--a1)","var(--a2)","var(--a3)","var(--a4)"];
+  const totals=DEPOTS.map(d=>AGE[d].reduce((a,b)=>a+b,0));
+  const max=Math.max(...totals), all=totals.reduce((a,b)=>a+b,0);
+  const old=DEPOTS.map(d=>AGE[d][3]), oldAll=old.reduce((a,b)=>a+b,0);
+  const worst=DEPOTS[old.map((o,i)=>o/totals[i]).reduce((b,v,i,a)=>v>a[b]?i:b,0)];
+  $("#aKpis").innerHTML =
+    tile("Total depot stock", "Tk "+all+" lakh", "Finished goods, all depots") +
+    tile("Over 90 days", "Tk "+oldAll+" lakh", `${Math.round(oldAll/all*100)}% of total`) +
+    tile("Highest old-stock share", worst, `${Math.round(Math.max(...old.map((o,i)=>o/totals[i]))*100)}% over 90 days`) +
+    tile("Fresh stock (0–30 days)", Math.round(DEPOTS.reduce((a,d)=>a+AGE[d][0],0)/all*100)+"%", "Higher is better");
+  $("#ageChart").innerHTML = DEPOTS.map((d,i)=>`<div class="stack"><span>${d}</span><div class="bars" style="width:${totals[i]/max*100}%">${
+    AGE[d].map((v,k)=>`<div class="seg" data-d="${d}" data-k="${k}" style="flex:${v};background:${cols[k]}"></div>`).join("")}</div><span class="v">${totals[i]} lakh</span></div>`).join("");
+  document.querySelectorAll("#ageChart .seg").forEach(s=>{ const d=s.dataset.d, k=+s.dataset.k, v=AGE[d][k];
+    hover(s, `<b>${d} · ${AGE_LBL[k]}</b><br>Tk ${v} lakh (${Math.round(v/AGE[d].reduce((a,b)=>a+b,0)*100)}% of depot)`); });
+  $("#ageLegend").innerHTML = AGE_LBL.map((l,k)=>`<span><span class="sw" style="background:${cols[k]}"></span>${l}</span>`).join("");
+  $("#ageTable").innerHTML = `<thead><tr><th>Depot</th>${AGE_LBL.map(l=>`<th class="n">${l}</th>`).join("")}<th class="n">Total</th><th class="n">Over 90 share</th></tr></thead><tbody>` +
+    DEPOTS.map((d,i)=>`<tr><td>${d}</td>${AGE[d].map(v=>`<td class="n">${v}</td>`).join("")}<td class="n">${totals[i]}</td><td class="n">${Math.round(AGE[d][3]/totals[i]*100)}%</td></tr>`).join("") + "</tbody>";
+}
+
+/* ---------- tabs & theme ---------- */
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected", x===t));
+  document.querySelectorAll(".page").forEach(p=>p.classList.toggle("on", p.id===t.dataset.p));
+}));
+$("#clsSel").addEventListener("change",renderHeat);
+const root=document.documentElement;
+function isDark(){ return root.dataset.theme ? root.dataset.theme==="dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
+function syncBtn(){ $("#theme").textContent = isDark() ? "Light mode" : "Dark mode"; }
+$("#theme").addEventListener("click",()=>{ root.dataset.theme = isDark() ? "light" : "dark"; syncBtn(); });
+syncBtn();
+
+renderOverview(); renderHeat(); renderTransfers(); renderAgeing();
+const start=document.querySelector(`.tab[data-p="${location.hash.slice(1)}"]`); if(start) start.click();
+</script>
+<a href="../#work" style="position:fixed;left:16px;bottom:16px;z-index:9999;background:#ffcf24;color:#17181a;font:600 14px/1 system-ui,sans-serif;padding:13px 16px;border-radius:4px;text-decoration:none;box-shadow:0 1px 4px rgba(0,0,0,.3)">Back to portfolio</a>
+</body>
+</html>

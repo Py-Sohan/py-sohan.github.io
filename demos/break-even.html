@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Break-Even Analysis · Prototype</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10); --wash: #f3f4f5;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --brand: #1757ac;
+  --div-neg: #257de0; --div-pos: #ec4647; --div-mid: #efefef;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --good-text: #006c10; --bad-text: #b42324;
+  --on-fill: #ffffff; --on-yellow: #0b0b0b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10); --wash: #222324;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --brand: #2370cd;
+    --div-neg: #338ced; --div-pos: #eb6263; --div-mid: #383838;
+    --good-text: #53c556; --bad-text: #f08a8a; --on-yellow: #ffffff;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10); --wash: #222324;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --brand: #2370cd;
+  --div-neg: #338ced; --div-pos: #eb6263; --div-mid: #383838;
+  --good-text: #53c556; --bad-text: #f08a8a; --on-yellow: #ffffff;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--ink); min-height: 100vh;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px 28px 48px; }
+.wrap { max-width: 1280px; margin: 0 auto; }
+h1 { font-size: 22px; font-weight: 650; margin: 0; display: flex; align-items: center; gap: 10px; }
+h1::before { content: ''; width: 8px; height: 24px; border-radius: 3px; background: var(--brand); }
+h2 { font-size: 15px; font-weight: 600; margin: 0; }
+h3 { font-size: 13.5px; font-weight: 600; margin: 0 0 8px; }
+.sub { color: var(--ink-2); font-size: 13px; margin: 2px 0 0; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 2px 10px; color: var(--ink); margin-top: 8px;
+  border: 1px solid color-mix(in srgb, var(--s4) 55%, var(--surface)); background: color-mix(in srgb, var(--s4) 16%, var(--surface)); }
+.btn { font: inherit; font-size: 12.5px; border: 1px solid var(--ring); background: var(--surface); color: var(--ink);
+  border-radius: 8px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--axis); }
+.btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 600; }
+.btn:focus-visible, select:focus-visible, input:focus-visible, .xbtn:focus-visible, .hb:focus-visible { outline: 2px solid var(--s1); outline-offset: 1px; }
+
+/* filter row: scopes everything below, stays in reach while scrolling */
+.filters { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-end; background: var(--surface);
+  border: 1px solid var(--ring); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px;
+  position: sticky; top: 8px; z-index: 20; box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+.f label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+.f select, .f input { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--ring); border-radius: 8px; padding: 6px 8px; min-width: 120px; }
+.f input[type=number] { text-align: right; font-variant-numeric: tabular-nums; }
+.sep { width: 1px; align-self: stretch; background: var(--grid); }
+.tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--wash); border: 1px solid var(--ring); border-radius: 10px; }
+.tab { font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink-2); background: transparent; border: 0; border-radius: 7px;
+  padding: 6px 20px; cursor: pointer; white-space: nowrap; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--brand); color: #fff; }
+.tab:focus-visible { outline: 2px solid var(--s1); outline-offset: 1px; }
+.filters .hint { margin-left: auto; font-size: 12.5px; color: var(--ink-2); align-self: center; }
+
+/* figures */
+.figures { display: grid; grid-template-columns: 1.7fr repeat(5, 1fr); gap: 12px; margin-bottom: 20px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; min-width: 0; }
+/* each figure wears the colour of what it measures: sales blue, contribution violet, fixed cost aqua */
+.tile { --c: var(--s1); background: color-mix(in srgb, var(--c) 9%, var(--surface)); border-color: color-mix(in srgb, var(--c) 32%, var(--surface));
+  box-shadow: inset 0 4px 0 var(--c); padding-top: 18px; }
+.tile .label::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+.hero { background: var(--brand); border-color: var(--brand); color: #fff; }
+.hero .label, .hero .note { color: rgba(255,255,255,.86); }
+.hero .label, .tile .label { font-size: 12.5px; color: var(--ink-2); }
+.hero .label { color: rgba(255,255,255,.86); }
+.hero .value { white-space: nowrap; font-size: 48px; font-weight: 650; line-height: 1.05; margin: 6px 0 4px; letter-spacing: -0.01em; }
+.hero .note { font-size: 13px; color: rgba(255,255,255,.86); }
+.tile .value { font-size: 24px; font-weight: 650; margin: 6px 0 2px; white-space: nowrap; }
+.tile .delta { font-size: 12.5px; color: var(--ink-2); }
+.up-good { color: var(--good-text); } .down-bad { color: var(--bad-text); }
+.status { --k: var(--good); display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  padding: 2px 10px 2px 3px; border-radius: 999px; background: color-mix(in srgb, var(--k) 16%, var(--surface)); }
+.status i { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-style: normal; font-size: 11px; color: #fff; flex: none; }
+
+/* numbered steps */
+.step { display: flex; align-items: flex-start; gap: 10px; margin: 26px 0 12px; }
+.panel > .step:first-child { margin-top: 4px; }
+.step .n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 650; background: var(--brand); color: #fff; }
+.step h2 { font-size: 17px; }
+.step .right { margin-left: auto; display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+
+/* cards + charts */
+.row { display: grid; gap: 16px; margin-bottom: 16px; }
+.row.two { grid-template-columns: 1.6fr 1fr; }
+.row.half { grid-template-columns: 1fr 1fr; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.viewbtn { font: inherit; font-size: 12px; color: var(--ink-2); background: transparent; border: 1px solid var(--ring);
+  border-radius: 6px; padding: 3px 9px; cursor: pointer; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-2); margin: 2px 0 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.key-line { width: 16px; height: 2px; border-radius: 1px; display: inline-block; }
+.key-dash { width: 16px; height: 0; border-top: 2px dotted var(--s1); display: inline-block; }
+.key-rect { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+svg text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.tick { font-size: 11px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dlabel { font-size: 12px; fill: var(--ink); font-weight: 600; }
+.dlabel2 { font-size: 11.5px; fill: var(--ink-2); }
+.hidden { display: none !important; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; font-size: 12px; color: var(--ink-2); padding: 7px 8px; border-bottom: 1px solid var(--grid);
+  white-space: nowrap; background: var(--wash); }
+th:first-child { border-radius: 6px 0 0 0; } th:last-child { border-radius: 0 6px 0 0; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td:first-child { white-space: nowrap; }
+tfoot td { font-weight: 650; border-bottom: 0; border-top: 1px solid var(--axis); }
+tfoot tr + tr td { border-top: 0; padding-top: 2px; }
+tr.sel td { background: color-mix(in srgb, var(--s1) 12%, var(--surface)); }
+tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--s1); }
+/* colour keys: a swatch before a row's name, a tint across a row or down a column */
+.keyrow td:first-child::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 8px; }
+.tintrow td, td.hl { background: color-mix(in srgb, var(--c) 11%, var(--surface)); }
+th.hl { background: color-mix(in srgb, var(--c) 20%, var(--surface)); color: var(--ink); }
+h3 .key-rect { margin-right: 7px; }
+.unit { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: var(--wash); color: var(--ink-2); white-space: nowrap; }
+.tablewrap { overflow-x: auto; }
+.minor { color: var(--ink-2); font-size: 12px; font-weight: 400; }
+th.sortable { cursor: pointer; } th.sortable:hover { color: var(--ink); }
+.note { font-size: 12.5px; color: var(--ink-2); margin: 10px 0 0; }
+
+/* costing panel */
+.cost-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 24px; }
+.cost-grid > div { min-width: 0; }
+.cost td { padding: 4px 6px; } .cost th { padding: 6px; }
+.cost td:first-child, .cost th:first-child { padding-left: 8px; }
+.cin { width: 72px; font: inherit; font-size: 13px; text-align: right; padding: 4px 6px; border: 1px solid var(--ring);
+  border-radius: 6px; background: var(--surface); color: var(--ink); font-variant-numeric: tabular-nums; }
+.cin.wide { width: 84px; }
+.cin.at-limit { border-color: var(--warning); }
+.csel { font: inherit; font-size: 12.5px; color: var(--ink); background: var(--surface); border: 1px solid var(--ring);
+  border-radius: 6px; padding: 4px 4px; max-width: 132px; }
+.xbtn { font: inherit; width: 24px; height: 24px; line-height: 1; border-radius: 6px; border: 1px solid transparent; background: transparent;
+  color: var(--ink-2); cursor: pointer; font-size: 15px; }
+.xbtn:hover { border-color: var(--ring); color: var(--bad-text); background: var(--wash); }
+.addrow { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid); }
+.addrow .f input[type=text] { min-width: 220px; }
+.addrow .f input[type=number] { min-width: 0; width: 110px; }
+.addrow .spacer { flex: 1; }
+.msg { font-size: 12.5px; color: var(--bad-text); align-self: center; min-height: 18px; }
+
+/* ranked bars built from divs */
+.hb { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 6px; cursor: default; }
+.hb:hover { background: color-mix(in srgb, var(--s7) 9%, var(--surface)); }
+.hb.dim { opacity: .45; }
+.hb .nm { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hb .tr { display: flex; align-items: center; min-width: 0; }
+.hb .bars { display: flex; gap: 2px; height: 14px; min-width: 2px; }
+.hb .bars i { display: block; height: 100%; }
+.hb .bars i:last-child { border-radius: 0 4px 4px 0; }
+.hb .end { margin-left: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* forecast summary */
+.figlist { display: grid; gap: 14px; }
+.figlist > div { --c: var(--axis); border-left: 4px solid var(--c); padding-left: 12px; }
+.figlist .label { font-size: 12.5px; color: var(--ink-2); }
+.figlist .value { font-size: 24px; font-weight: 650; line-height: 1.15; margin-top: 2px; white-space: nowrap; }
+.figlist .minor { margin-top: 1px; }
+.meter { height: 10px; border-radius: 999px; overflow: hidden; margin: 16px 0 6px; position: relative; }
+.meter > div { height: 100%; border-radius: 999px; }
+.meter .mark { position: absolute; top: 0; width: 2px; height: 10px; background: var(--ink); border-radius: 0; }
+.verdict { --k: var(--good); font-size: 13.5px; margin-top: 10px; padding: 9px 12px; border-radius: 8px;
+  background: color-mix(in srgb, var(--k) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--k) 40%, var(--surface)); }
+.verdict .status { background: transparent; padding: 0; }
+
+details { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 12px 16px; margin-top: 20px; }
+details summary { cursor: pointer; font-weight: 600; }
+details li { margin: 4px 0; }
+
+#tip { position: fixed; pointer-events: none; z-index: 50; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 6px 20px rgba(0,0,0,.12);
+  min-width: 170px; display: none; }
+#tip .t { font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+#tip .r { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+#tip .r b { font-variant-numeric: tabular-nums; order: 2; }
+#tip .r span { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+
+@media (max-width: 1100px) { .figures { grid-template-columns: repeat(3, 1fr); } .row.two, .row.half, .cost-grid { grid-template-columns: 1fr; }
+  .filters { position: static; } }
+@media (max-width: 640px) { .figures { grid-template-columns: 1fr 1fr; } .viz-root { padding: 16px; } .hero .value { font-size: 40px; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+
+  <div class="head">
+    <div>
+      <h1>Break-Even Analysis</h1>
+      <p class="sub">From the cost sheet to contribution, break-even, and the sales each segment has to bring in.</p>
+      <span class="tag">Simulated data · Copperleaf Biscuit Works is a fictional bakery · Tk</span>
+    </div>
+    <button class="btn" id="theme" type="button" aria-label="Switch light or dark">Dark mode</button>
+  </div>
+
+  <!-- one filter row scopes everything below -->
+  <section class="filters" aria-label="View and filters">
+    <div class="tabs" role="tablist" aria-label="View">
+      <button class="tab" role="tab" type="button" id="tab-costing" aria-controls="panel-costing" aria-selected="true">Costing</button>
+      <button class="tab" role="tab" type="button" id="tab-bep" aria-controls="panel-bep" aria-selected="false" tabindex="-1">BEP</button>
+    </div>
+    <div class="sep"></div>
+    <div class="f"><label for="fMonth">Month</label><select id="fMonth"></select></div>
+    <div class="f"><label for="fSeg">Segment</label><select id="fSeg"><option value="">All segments</option></select></div>
+    <div class="f"><label for="fAlloc">Shared fixed cost split by</label>
+      <select id="fAlloc"><option value="hours">Machine hours</option><option value="volume">Volume (kg)</option><option value="revenue">Revenue</option></select></div>
+    <span class="hint" id="scopeHint"></span>
+  </section>
+
+  <!-- figures -->
+  <section class="figures" aria-label="Key figures">
+    <div class="card hero">
+      <div class="label" id="kBepLabel">Break-even sales</div>
+      <div class="value" id="kBep">–</div>
+      <div class="note" id="kBepNote"></div>
+    </div>
+    <div class="card tile" style="--c:var(--s1)"><div class="label">Actual sales</div><div class="value" id="kSales">–</div><div class="delta" id="kSalesD"></div></div>
+    <div class="card tile" style="--c:var(--s7)"><div class="label">Contribution margin</div><div class="value" id="kCm">–</div><div class="delta" id="kCmD"></div></div>
+    <div class="card tile" style="--c:var(--s3)"><div class="label">Fixed cost</div><div class="value" id="kFc">–</div><div class="delta" id="kFcD"></div></div>
+    <div class="card tile" id="tProfit" style="--c:var(--good)"><div class="label">Profit / loss</div><div class="value" id="kProfit">–</div><div class="delta" id="kProfitD"></div></div>
+    <div class="card tile" style="--c:var(--s5)"><div class="label">Break-even day</div><div class="value" id="kDay">–</div><div class="delta" id="kDayD"></div></div>
+  </section>
+
+  <!-- ============================== Costing tab: 1 costing, 2 contribution -->
+  <div class="panel" id="panel-costing" role="tabpanel" aria-labelledby="tab-costing">
+  <!-- ============================== 1 costing -->
+  <div class="step"><span class="n">1</span>
+    <div><h2>Costing</h2><p class="sub">Every figure on this page is worked out from this cost sheet. Change an amount, add a cost, or remove one.</p></div>
+  </div>
+  <section class="card" aria-label="Costing panel">
+    <div class="cost-grid">
+      <div>
+        <h3><i class="key-rect" style="background:var(--s2)"></i>Price and variable cost <span class="minor">· per kg sold, by segment</span></h3>
+        <div class="tablewrap"><table class="cost" id="varTable"></table></div>
+      </div>
+      <div>
+        <h3><i class="key-rect" style="background:var(--s3)"></i>Fixed cost <span class="minor">· Tk lakh per month</span></h3>
+        <div class="tablewrap"><table class="cost" id="fixTable"></table></div>
+      </div>
+    </div>
+    <form class="addrow" id="addForm" autocomplete="off">
+      <div class="f"><label for="aName">Add a cost parameter</label><input type="text" id="aName" placeholder="e.g. Quality testing" maxlength="40"></div>
+      <div class="f"><label for="aType">Behaves as</label>
+        <select id="aType"><option value="kg">Variable · Tk per kg</option><option value="pct">Variable · % of price</option><option value="fix">Fixed · Tk lakh per month</option></select></div>
+      <div class="f"><label for="aAmt" id="aAmtLabel">Amount (Tk per kg)</label><input type="number" id="aAmt" min="0" step="any"></div>
+      <div class="f hidden" id="aToWrap"><label for="aTo">Charged to</label><select id="aTo"></select></div>
+      <button class="btn primary" type="submit">Add cost</button>
+      <span class="msg" id="addMsg" role="status"></span>
+      <span class="spacer"></span>
+      <button class="btn" type="button" id="resetCosts">Reset to defaults</button>
+    </form>
+  </section>
+
+  <!-- ============================== 2 contribution -->
+  <div class="step"><span class="n">2</span>
+    <div><h2>Contribution margin</h2><p class="sub">What is left of the price after variable cost: per kg, and in total for the month.</p></div>
+  </div>
+  <section class="row half">
+    <div class="card">
+      <div class="card-head"><div><h2>Contribution per kg</h2><p class="sub">Each bar is the net price of one kg. The violet part is what stays after variable cost.</p></div></div>
+      <div class="legend">
+        <span><i class="key-rect" style="background:color-mix(in srgb, var(--s2) 55%, var(--surface))"></i>Variable cost</span>
+        <span><i class="key-rect" style="background:var(--s7)"></i>Contribution</span>
+      </div>
+      <div id="cmKg"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div><h2>Contribution in value</h2><p class="sub" id="cmValSub"></p></div></div>
+      <div id="cmVal" style="margin-top:28px"></div>
+    </div>
+  </section>
+  <section class="card" style="margin-bottom:16px">
+    <div class="card-head"><div><h2>Segment economics</h2><p class="sub">The same figures as a table, with the fixed cost each segment carries. Click a column to sort.</p></div></div>
+    <div class="tablewrap"><table id="econ"></table></div>
+  </section>
+
+  </div>
+
+  <!-- ============================== BEP tab: 3 break-even, 4 forecast -->
+  <div class="panel hidden" id="panel-bep" role="tabpanel" aria-labelledby="tab-bep">
+  <!-- ============================== 3 break-even -->
+  <div class="step"><span class="n">3</span>
+    <div><h2>Break-even</h2><p class="sub">The volume and sales at which contribution has paid for the fixed cost.</p></div>
+  </div>
+  <section class="row two">
+    <div class="card">
+      <div class="card-head">
+        <div><h2>Cost–volume–profit</h2><p class="sub">Revenue and total cost at the current mix. They cross at the break-even volume.</p></div>
+        <button class="viewbtn" data-view="cvp" type="button">Table view</button>
+      </div>
+      <div class="legend">
+        <span><i class="key-line" style="background:var(--s1)"></i>Revenue</span>
+        <span><i class="key-line" style="background:var(--s2)"></i>Total cost</span>
+        <span><i class="key-line" style="background:var(--s3)"></i>Fixed cost</span>
+      </div>
+      <div id="cvp" class="chart"></div><div id="cvpTable" class="tablewrap hidden"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><h2>What moves break-even most</h2><p class="sub">Change in break-even sales when each driver moves 10%.</p></div>
+        <button class="viewbtn" data-view="tor" type="button">Table view</button>
+      </div>
+      <div class="legend">
+        <span><i class="key-rect" style="background:var(--div-neg)"></i>Lowers break-even</span>
+        <span><i class="key-rect" style="background:var(--div-pos)"></i>Raises break-even</span>
+      </div>
+      <div id="tor" class="chart"></div><div id="torTable" class="tablewrap hidden"></div>
+    </div>
+  </section>
+  <section class="row two">
+    <div class="card">
+      <div class="card-head"><div><h2>Break-even by segment</h2><p class="sub" id="segBepSub"></p></div></div>
+      <div class="tablewrap"><table id="segBep"></table></div>
+      <p class="note">Segment break-evens do not add up to the company figure: the company line uses the weighted mix of all segments.</p>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><h2>Day the month pays for itself</h2><p class="sub">Contribution earned so far in the month, against fixed cost.</p></div>
+        <button class="viewbtn" data-view="day" type="button">Table view</button>
+      </div>
+      <div id="day" class="chart"></div><div id="dayTable" class="tablewrap hidden"></div>
+    </div>
+  </section>
+
+  <!-- ============================== 4 forecast -->
+  <div class="step"><span class="n">4</span>
+    <div><h2>Segment forecast</h2><p class="sub" id="fcSub"></p></div>
+    <div class="right">
+      <div class="f"><label for="pTarget">Target profit (Tk lakh)</label><input type="number" id="pTarget" min="0" step="10" value="100" style="width:120px;min-width:0"></div>
+      <button class="btn" type="button" id="fcReset">Reset forecast to run rate</button>
+    </div>
+  </div>
+  <section class="row two">
+    <div class="card">
+      <div class="card-head">
+        <div><h2 id="fcChartTitle">Sales volume and forecast</h2><p class="sub">Last 12 months sold and the next 3 forecast, against the volume needed.</p></div>
+        <button class="viewbtn" data-view="fcst" type="button">Table view</button>
+      </div>
+      <div class="legend">
+        <span><i class="key-line" style="background:var(--s1)"></i>Sold</span>
+        <span><i class="key-dash"></i>Forecast</span>
+      </div>
+      <div id="fcst" class="chart"></div><div id="fcstTable" class="tablewrap hidden"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div><h2 id="fcSumTitle">Forecast</h2><p class="sub" id="fcSumSub"></p></div></div>
+      <div id="fcSum"></div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-head"><div><h2>Forecast by segment</h2><p class="sub">Edit a forecast volume to test a plan. Break-even and target use the fixed cost each segment carries.</p></div></div>
+    <div class="tablewrap"><table id="fcTable"></table></div>
+  </section>
+
+  </div>
+
+  <details>
+    <summary>How the numbers are worked out</summary>
+    <ul>
+      <li><b>Variable cost</b> per kg = every variable row of the cost sheet for that segment. A “% of price” row is taken on the net selling price.</li>
+      <li><b>Contribution per kg</b> = net selling price − variable cost per kg. <b>Contribution in value</b> = contribution per kg × kg sold.</li>
+      <li><b>Contribution margin %</b> = contribution ÷ sales. It is what each taka of sales leaves to pay fixed cost.</li>
+      <li><b>Break-even volume</b> = fixed cost ÷ contribution per kg. <b>Break-even sales</b> = fixed cost ÷ contribution margin %. For all segments together both use the weighted mix of the month.</li>
+      <li><b>Fixed cost a segment carries</b> = costs charged to it directly + its share of the shared costs, split by machine hours, volume or revenue (filter above).</li>
+      <li><b>Sales for target profit</b> = (fixed cost + target profit) ÷ contribution per kg. A segment takes the same share of the target as of the shared fixed cost.</li>
+      <li><b>Margin of safety</b> = (actual sales − break-even sales) ÷ actual sales.</li>
+      <li><b>Break-even day</b> = first day on which contribution earned since the 1st reaches the month's fixed cost.</li>
+      <li><b>Run-rate forecast</b> = average of the last three months with the season taken out, put back at the forecast month's seasonal level.</li>
+      <li>A segment that carries allocated cost and sits below break-even is not automatically worth dropping: the shared cost would stay and fall on the others.</li>
+      <li>All figures are simulated.</li>
+    </ul>
+  </details>
+</div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+/* ============================================================ simulated data (fixed seed: same numbers every load) */
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(20261214);
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const SEASON = [1.08, 1.04, 1.02, 0.98, 0.95, 0.92, 0.90, 0.93, 0.98, 1.03, 1.07, 1.10];   // tea-time snacks sell best in the cool months
+const START_YEAR = 2025, LAST = 22, FIRST_PICK = 11;                                        // months 0..22 = Jan 2025..Nov 2026
+const ym = i => ({ y: START_YEAR + Math.floor(i / 12), m: i % 12 });
+const monLong = i => `${MONTHS[ym(i).m]} ${ym(i).y}`;
+const monShort = i => `${MONTHS[ym(i).m].slice(0, 3)} ${String(ym(i).y).slice(2)}`;
+
+// base = monthly volume (MT) with the season taken out, rate = MT per machine hour, cap = line capacity (MT per month)
+const SEGS = [
+  { id: 'bis', name: 'Biscuits',     base: 420, rate: 1.60, cap: 520 },
+  { id: 'cok', name: 'Cookies',      base: 180, rate: 1.05, cap: 230 },
+  { id: 'crk', name: 'Crackers',     base: 210, rate: 1.10, cap: 270 },
+  { id: 'cak', name: 'Cakes',        base:  95, rate: 0.62, cap: 125 },
+  { id: 'rsk', name: 'Toast & rusk', base: 150, rate: 1.15, cap: 190 },
+];
+const SEG = Object.fromEntries(SEGS.map(s => [s.id, s]));
+// cost sheet the page opens with
+const DEF_PRICE = { bis: 190, cok: 310, crk: 245, cak: 420, rsk: 215 };
+const DEF_VAR = [
+  ['Raw material',      'kg',  { bis: 112, cok: 172, crk: 128, cak: 228, rsk: 124 }],
+  ['Packaging',         'kg',  { bis: 14,  cok: 24,  crk: 18,  cak: 36,  rsk: 12 }],
+  ['Oven gas & power',  'kg',  { bis: 6,   cok: 8,   crk: 9,   cak: 10,  rsk: 11 }],
+  ['Piece-rate labour', 'kg',  { bis: 5,   cok: 9,   crk: 6,   cak: 16,  rsk: 7 }],
+  ['Freight to depots', 'kg',  { bis: 7,   cok: 8,   crk: 8,   cak: 14,  rsk: 7 }],
+  ['Trade commission',  'pct', { bis: 4,   cok: 5,   crk: 4,   cak: 6,   rsk: 4 }],
+];
+const DEF_FIX = [                       // Tk lakh per month; '' = shared by all segments
+  ['Salaries (permanent staff)', 185, ''],
+  ['Depreciation (ovens & lines)', 92, ''],
+  ['Brand & marketing', 62, ''],
+  ['Admin & office', 46, ''],
+  ['Factory rent & floor space', 38, ''],
+  ['Finance cost', 34, ''],
+  ['Maintenance contracts', 24, ''],
+  ['Insurance', 9, ''],
+  ['Cold room lease', 6, 'cak'],
+];
+// volume sold per segment per month (MT): slow growth, season, noise
+const MT = {};
+for (const s of SEGS) MT[s.id] = Array.from({ length: LAST + 1 }, (_, i) =>
+  Math.round(s.base * SEASON[i % 12] * (1 + 0.004 * (i - LAST)) * (0.95 + R() * 0.10) * 10) / 10);
+// daily selling pattern: Friday is the weekly holiday, other days vary
+const DAYW = Array.from({ length: LAST + 1 }, (_, i) => { const { y, m } = ym(i), n = new Date(y, m + 1, 0).getDate();
+  return Array.from({ length: n }, (_, d) => new Date(y, m, d + 1).getDay() === 5 ? 0.3 : 0.8 + R() * 0.4); });
+
+/* ============================================================ state + model */
+const S = { t: LAST, seg: '', alloc: 'hours', target: 100e5, price: {}, varCosts: [], fixCosts: [], fv: {}, sort: { k: 'cmkg', d: -1 } };
+const $ = id => document.getElementById(id);
+const sum = (a, f) => a.reduce((x, y) => x + f(y), 0);
+let uid = 0;
+function loadDefaults() {
+  S.price = { ...DEF_PRICE };
+  S.varCosts = DEF_VAR.map(([name, unit, vals]) => ({ id: 'v' + (++uid), name, unit, vals: { ...vals } }));
+  S.fixCosts = DEF_FIX.map(([name, lakh, to]) => ({ id: 'f' + (++uid), name, lakh, to }));
+}
+const BASE = { price: 0, fc: 0, vcId: null, vcPct: 0, vcOtherPct: 0 };      // a scenario: % moves on top of the cost sheet
+
+function econ(seg, sc) {                 // Tk per kg for one segment
+  const price = (S.price[seg.id] || 0) * (1 + sc.price / 100);
+  const parts = S.varCosts.map(c => {
+    const raw = c.vals[seg.id] || 0, move = c.id === sc.vcId ? sc.vcPct : sc.vcOtherPct;
+    return { c, v: (c.unit === 'pct' ? price * raw / 100 : raw) * (1 + move / 100) };
+  });
+  const vc = sum(parts, p => p.v);
+  return { price, vc, cm: price - vc, parts };
+}
+
+function model(sc) {
+  const t = S.t, k = (1 + sc.fc / 100) * 1e5;
+  const rowsAll = SEGS.map(seg => { const e = econ(seg, sc), mt = MT[seg.id][t], kg = mt * 1000;
+    return { seg, mt, kg, hours: mt / seg.rate, price: e.price, vc: e.vc, cmkg: e.cm, parts: e.parts,
+             rev: kg * e.price, cm: kg * e.cm, cmPct: e.price ? e.cm / e.price : 0 }; });
+  // shared fixed cost follows the chosen driver; costs charged to one segment stay with it
+  const basis = r => S.alloc === 'hours' ? r.hours : S.alloc === 'volume' ? r.kg : r.rev;
+  const totB = sum(rowsAll, basis), shared = sum(S.fixCosts.filter(c => !c.to), c => c.lakh) * k;
+  rowsAll.forEach(r => {
+    r.basis = basis(r); r.share = totB ? r.basis / totB : 0;
+    r.direct = sum(S.fixCosts.filter(c => c.to === r.seg.id), c => c.lakh) * k;
+    r.fc = r.direct + shared * r.share;
+    r.bepKg = r.cmkg > 0 ? r.fc / r.cmkg : Infinity; r.bepRev = r.bepKg * r.price; r.profit = r.cm - r.fc;
+  });
+  const rows = S.seg ? rowsAll.filter(r => r.seg.id === S.seg) : rowsAll;
+  const fc = sum(rows, r => r.fc), fcAll = sum(rowsAll, r => r.fc);
+  const rev = sum(rows, r => r.rev), cm = sum(rows, r => r.cm), kg = sum(rows, r => r.kg);
+  const cmr = rev ? cm / rev : 0, cmPerKg = kg ? cm / kg : 0, pricePerKg = kg ? rev / kg : 0;
+  const bep = cmr > 0 ? fc / cmr : Infinity, bepKg = cmPerKg > 0 ? fc / cmPerKg : Infinity;
+  const w = DAYW[t], wsum = sum(w, x => x);
+  let cum = 0; const days = w.map((x, i) => { cum += cm * x / wsum; return { day: i + 1, cum, sales: rev * x / wsum }; });
+  const beDay = days.find(d => d.cum >= fc);
+  return { rowsAll, rows, basisTot: totB, fc, fcAll, rev, cm, kg, cmr, cmPerKg, pricePerKg, vcPerKg: pricePerKg - cmPerKg, bep, bepKg,
+           profit: cm - fc, mos: rev ? (rev - bep) / rev : 0, days, beDay };
+}
+// run-rate forecast h months after month t
+function trend(segId, t, h) {
+  let s = 0; for (let i = t - 2; i <= t; i++) s += MT[segId][i] / SEASON[i % 12];
+  return Math.round(s / 3 * SEASON[(t + h) % 12] * 10) / 10;
+}
+const scopeName = () => S.seg ? SEG[S.seg].name : 'All segments';
+
+/* ============================================================ formatting */
+function tk(v, d) {
+  if (!isFinite(v)) return 'n/a';
+  const a = Math.abs(v), s = v < 0 ? '−' : '';
+  if (a >= 1e7) return s + 'Tk ' + (a / 1e7).toFixed(d ?? 2) + ' Cr';
+  if (a >= 1e5) return s + 'Tk ' + (a / 1e5).toFixed(d ?? 1) + ' L';
+  return s + 'Tk ' + Math.round(a).toLocaleString('en-IN');
+}
+function tkAxis(v) { if (v === 0) return '0'; const a = Math.abs(v); return a >= 1e7 ? (v / 1e7).toFixed(a % 1e7 ? 1 : 0) + ' Cr' : (v / 1e5).toFixed(0) + ' L'; }
+const num = (v, d = 0) => isFinite(v) ? Number(v).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d }) : 'n/a';
+const fmtMt = (kg, d = 0) => isFinite(kg) ? num(kg / 1000, d) + ' MT' : 'n/a';
+const perKg = v => (v < 0 ? '−' : '') + 'Tk ' + num(Math.abs(v), 1);
+const pct = (v, d = 1) => isFinite(v) ? (v * 100).toFixed(d) + '%' : 'n/a';
+function niceTicks(max, n = 5, min = 0) {
+  if (!(max > min)) return [min, min + 1];
+  const raw = (max - min) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+  const out = []; for (let v = Math.floor(min / step) * step; v <= max + step * 0.001; v += step) out.push(v);
+  if (out[out.length - 1] < max) out.push(out[out.length - 1] + step);
+  return out;
+}
+function el(tag, attrs, text) { const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+function h(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function css(name) { return getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(name).trim(); }
+function statusEl(kind, text) {
+  const s = h('span', 'status'), i = h('i', '', kind === 'good' ? '✓' : '!');
+  i.style.background = `var(--${kind})`; if (kind === 'warning') i.style.color = '#0b0b0b';
+  s.style.setProperty('--k', `var(--${kind})`);
+  s.append(i, document.createTextNode(text)); return s;
+}
+
+/* ============================================================ tooltip (textContent only) */
+const tip = $('tip');
+function showTip(ev, title, rows) {
+  tip.replaceChildren();
+  tip.appendChild(h('div', 't', title));
+  for (const r of rows) {
+    const line = h('div', 'r'), sp = document.createElement('span');
+    if (r.color) { const k = h('i', r.rect ? 'key-rect' : 'key-line'); k.style.background = r.color; sp.appendChild(k); }
+    sp.appendChild(document.createTextNode(r.label));
+    line.append(sp, h('b', '', r.value)); tip.appendChild(line);
+  }
+  tip.style.display = 'block';
+  const x = ev.clientX + 14, y = ev.clientY + 14, w = tip.offsetWidth, ht = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; tip.style.top = Math.max(8, Math.min(y, innerHeight - ht - 8)) + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+function hoverTip(node, title, rows) {
+  node.tabIndex = 0;
+  node.addEventListener('pointermove', ev => showTip(ev, title, rows));
+  node.addEventListener('pointerleave', hideTip);
+  node.addEventListener('focus', () => { const r = node.getBoundingClientRect(); showTip({ clientX: r.left + 100, clientY: r.bottom - 8 }, title, rows); });
+  node.addEventListener('blur', hideTip);
+}
+
+/* ============================================================ line chart (one axis) */
+function lineChart(host, cfg) {
+  const W = Math.max(320, host.clientWidth), H = cfg.height || 300, pad = { l: 56, r: cfg.padR || 96, t: 14, b: 34 };
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const yt = niceTicks(cfg.yMax, 5, cfg.yMin || 0), ymin = yt[0], ymax = yt[yt.length - 1];      // a line may start above zero; bars never do
+  const x = v => pad.l + (v - cfg.xMin) / (cfg.xMax - cfg.xMin) * iw, y = v => pad.t + ih - (v - ymin) / (ymax - ymin) * ih;
+  const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': cfg.aria });
+  yt.forEach((v, i) => { svg.appendChild(el('line', { x1: pad.l, x2: pad.l + iw, y1: y(v), y2: y(v), stroke: i ? css('--grid') : css('--axis'), 'stroke-width': 1 }));
+    svg.appendChild(el('text', { x: pad.l - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'tick' }, cfg.yFmt(v))); });
+  cfg.xTicks.forEach(v => svg.appendChild(el('text', { x: x(v), y: pad.t + ih + 18, 'text-anchor': 'middle', class: 'tick' }, cfg.xFmt(v))));
+  if (cfg.xLabel) svg.appendChild(el('text', { x: pad.l + iw, y: H - 2, 'text-anchor': 'end', class: 'tick' }, cfg.xLabel));
+  // reference lines: dashed, secondary ink, named with their number; labels at the right edge are kept apart
+  const refs = (cfg.refs || []).map(r => ({ ...r, ly: r.x != null ? pad.t + 11 : r.left ? y(r.y) - 6 : y(r.y) + 4 }));
+  const right = refs.filter(r => r.x == null && !r.left).sort((a, b) => a.ly - b.ly);
+  for (let i = 1; i < right.length; i++) if (right[i].ly - right[i - 1].ly < 14) {
+    const mid = (right[i].ly + right[i - 1].ly) / 2; right[i - 1].ly = mid - 7; right[i].ly = mid + 7; }
+  refs.forEach(r => {
+    svg.appendChild(el('line', { x1: r.x != null ? x(r.x) : pad.l, x2: r.x != null ? x(r.x) : pad.l + iw, y1: r.x != null ? pad.t : y(r.y), y2: r.x != null ? pad.t + ih : y(r.y),
+      stroke: css('--ink-2'), 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
+    const lx = r.x != null ? x(r.x) + 6 : r.left ? pad.l + 6 : pad.l + iw + 10;
+    svg.appendChild(el('text', { x: lx, y: r.ly, class: 'dlabel2' }, r.label));
+  });
+  cfg.series.forEach(s => {
+    const d = s.pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join('');
+    if (s.wash) svg.appendChild(el('path', { d: d + `L${x(s.pts[s.pts.length - 1][0])},${y(ymin)}L${x(s.pts[0][0])},${y(ymin)}Z`, fill: s.color, 'fill-opacity': 0.1 }));
+    const attrs = { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' };
+    if (s.dash) attrs['stroke-dasharray'] = s.dash;
+    svg.appendChild(el('path', attrs));
+    if (s.dots) s.pts.slice(1).forEach(p => svg.appendChild(el('circle', { cx: x(p[0]), cy: y(p[1]), r: 4, fill: s.color, stroke: css('--surface'), 'stroke-width': 2 })));
+    if (s.endLabel) { const p = s.pts[s.pts.length - 1];
+      svg.appendChild(el('circle', { cx: x(p[0]), cy: y(p[1]), r: 4, fill: s.color, stroke: css('--surface'), 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: x(p[0]) + 8, y: y(p[1]) + 4 + (s.nudge || 0), class: 'dlabel' }, s.endLabel)); }
+  });
+  (cfg.marks || []).forEach(mk => {
+    svg.appendChild(el('circle', { cx: x(mk.x), cy: y(mk.y), r: 5, fill: mk.color, stroke: css('--surface'), 'stroke-width': 2 }));
+    if (mk.label) svg.appendChild(el('text', { x: x(mk.x) + (mk.dx ?? 8), y: y(mk.y) + (mk.dy ?? -8), class: 'dlabel', 'text-anchor': mk.anchor || 'start' }, mk.label));
+  });
+  // crosshair: snaps to the nearest x position, lists every series
+  const cross = el('line', { y1: pad.t, y2: pad.t + ih, stroke: css('--axis'), 'stroke-width': 1, visibility: 'hidden' });
+  svg.appendChild(cross);
+  const hit = el('rect', { x: pad.l, y: pad.t, width: iw, height: ih, fill: 'transparent', tabindex: 0 });
+  svg.appendChild(hit);
+  const at = clientX => { const r = svg.getBoundingClientRect(); const v = cfg.xMin + (clientX - r.left - pad.l) / iw * (cfg.xMax - cfg.xMin);
+    return cfg.snap(Math.max(cfg.xMin, Math.min(cfg.xMax, v))); };
+  hit.addEventListener('pointermove', ev => { const v = at(ev.clientX); cross.setAttribute('x1', x(v)); cross.setAttribute('x2', x(v));
+    cross.setAttribute('visibility', 'visible'); const t = cfg.readout(v); showTip(ev, t.title, t.rows); });
+  hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+  hit.addEventListener('focus', () => { const r = hit.getBoundingClientRect(); const v = cfg.focusX;
+    cross.setAttribute('x1', x(v)); cross.setAttribute('x2', x(v)); cross.setAttribute('visibility', 'visible');
+    const t = cfg.readout(v); showTip({ clientX: r.left + (x(v) - pad.l), clientY: r.top + 20 }, t.title, t.rows); });
+  hit.addEventListener('blur', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+  host.replaceChildren(svg);
+}
+
+function table(host, head, rows, numCols) {
+  const t = document.createElement('table'), th = t.createTHead().insertRow();
+  head.forEach((hd, i) => { const c = h('th', numCols.includes(i) ? 'num' : '', hd); th.appendChild(c); });
+  const tb = t.createTBody();
+  rows.forEach(r => { const tr = tb.insertRow(); r.forEach((v, i) => { const c = tr.insertCell(); c.textContent = v; if (numCols.includes(i)) c.className = 'num'; }); });
+  host.replaceChildren(t);
+}
+
+// ranked horizontal bars: one row per item, parts share one baseline, one number at the tip
+function barRows(host, rows, aria) {
+  const max = Math.max(...rows.map(r => sum(r.parts, p => Math.max(0, p.v))), 1e-9);
+  const box = h('div'); box.setAttribute('role', 'list'); box.setAttribute('aria-label', aria);
+  rows.forEach(r => {
+    const row = h('div', 'hb' + (r.dim ? ' dim' : '')); row.setAttribute('role', 'listitem');
+    row.setAttribute('aria-label', `${r.name}: ${r.end}`);
+    const tr = h('div', 'tr'), bars = h('div', 'bars');
+    const total = sum(r.parts, p => Math.max(0, p.v));
+    bars.style.width = `calc((100% - 96px) * ${(total / max).toFixed(4)})`;
+    r.parts.forEach(p => { if (p.v <= 0) return; const b = h('i'); b.style.flex = `${p.v} 1 0`; b.style.background = p.color; bars.appendChild(b); });
+    tr.append(bars, h('span', 'end', r.end));
+    row.append(h('div', 'nm', r.name), tr);
+    hoverTip(row, r.tip.title, r.tip.rows);
+    box.appendChild(row);
+  });
+  host.replaceChildren(box);
+}
+
+/* ============================================================ 1 · costing panel */
+function numIn(value, label, onValue, cls) {
+  const i = h('input', 'cin' + (cls ? ' ' + cls : '')); i.type = 'number'; i.min = '0'; i.step = 'any'; i.value = value; i.setAttribute('aria-label', label);
+  i.addEventListener('input', () => { const v = parseFloat(i.value); onValue(isFinite(v) && v >= 0 ? v : 0); costTotals(); renderResults(); });
+  return i;
+}
+function removeBtn(name, onClick) {
+  const b = h('button', 'xbtn', '×'); b.type = 'button'; b.title = 'Remove ' + name; b.setAttribute('aria-label', 'Remove ' + name);
+  b.addEventListener('click', onClick); return b;
+}
+function renderCosts() {
+  // price and variable cost: one column per segment
+  const vt = $('varTable'); vt.replaceChildren();
+  const hr = vt.createTHead().insertRow();
+  ['Cost source', 'Unit', ...SEGS.map(s => s.name), ''].forEach((t, i) => hr.appendChild(h('th', i > 1 && i < SEGS.length + 2 ? 'num' : '', t)));
+  const tb = vt.createTBody();
+  const keyed = (tr, color, tint) => { tr.className = 'keyrow' + (tint ? ' tintrow' : ''); tr.style.setProperty('--c', `var(--${color})`); };
+  const pr = tb.insertRow(); keyed(pr, 's1', true);
+  pr.insertCell().textContent = 'Net selling price'; pr.cells[0].style.fontWeight = '600';
+  pr.insertCell().appendChild(h('span', 'unit', 'Tk / kg'));
+  SEGS.forEach(s => { const c = pr.insertCell(); c.className = 'num';
+    c.appendChild(numIn(S.price[s.id], `Net selling price, ${s.name}, Tk per kg`, v => { S.price[s.id] = v; })); });
+  pr.insertCell();
+  S.varCosts.forEach(vc => {
+    const tr = tb.insertRow(); keyed(tr, 's2');
+    tr.insertCell().textContent = vc.name;
+    tr.insertCell().appendChild(h('span', 'unit', vc.unit === 'pct' ? '% of price' : 'Tk / kg'));
+    SEGS.forEach(s => { const c = tr.insertCell(); c.className = 'num';
+      c.appendChild(numIn(vc.vals[s.id], `${vc.name}, ${s.name}, ${vc.unit === 'pct' ? 'percent of price' : 'Tk per kg'}`, v => { vc.vals[s.id] = v; })); });
+    tr.insertCell().appendChild(removeBtn(vc.name, () => { S.varCosts = S.varCosts.filter(x => x !== vc); renderCosts(); renderResults(); }));
+  });
+  if (!S.varCosts.length) { const tr = tb.insertRow(), c = tr.insertCell(); c.colSpan = SEGS.length + 3; c.className = 'minor'; c.textContent = 'No variable cost yet. Add one below.'; }
+  const tf = vt.createTFoot();
+  [['vc', 'Variable cost per kg', 's2'], ['cm', 'Contribution per kg', 's7']].forEach(([k, label, color]) => {
+    const tr = tf.insertRow(); keyed(tr, color, true); tr.insertCell().textContent = label; tr.insertCell();
+    SEGS.forEach(s => { const c = tr.insertCell(); c.className = 'num'; c.id = `${k}-${s.id}`; });
+    tr.insertCell();
+  });
+
+  // fixed cost: shared, or charged to one segment
+  const ft = $('fixTable'); ft.replaceChildren();
+  const fh = ft.createTHead().insertRow();
+  [['Cost source', ''], ['Charged to', ''], ['Tk lakh', 'num'], ['', '']].forEach(([t, c]) => fh.appendChild(h('th', c, t)));
+  const fb = ft.createTBody();
+  S.fixCosts.forEach(fc => {
+    const tr = fb.insertRow(); keyed(tr, 's3');
+    tr.insertCell().textContent = fc.name;
+    const sel = h('select', 'csel'); sel.setAttribute('aria-label', `${fc.name} charged to`);
+    sel.add(new Option('Shared', '')); SEGS.forEach(s => sel.add(new Option(s.name, s.id))); sel.value = fc.to;
+    sel.addEventListener('change', () => { fc.to = sel.value; renderResults(); });
+    tr.insertCell().appendChild(sel);
+    const c = tr.insertCell(); c.className = 'num';
+    c.appendChild(numIn(fc.lakh, `${fc.name}, Tk lakh per month`, v => { fc.lakh = v; }, 'wide'));
+    tr.insertCell().appendChild(removeBtn(fc.name, () => { S.fixCosts = S.fixCosts.filter(x => x !== fc); renderCosts(); renderResults(); }));
+  });
+  if (!S.fixCosts.length) { const tr = fb.insertRow(), c = tr.insertCell(); c.colSpan = 4; c.className = 'minor'; c.textContent = 'No fixed cost yet. Add one below.'; }
+  const fr = ft.createTFoot().insertRow(); keyed(fr, 's3', true);
+  fr.insertCell().textContent = 'Fixed cost per month'; fr.insertCell();
+  const tot = fr.insertCell(); tot.className = 'num'; tot.id = 'fixTot'; fr.insertCell();
+  costTotals();
+}
+function costTotals() {                 // totals under the inputs, refreshed without rebuilding the inputs (keeps focus while typing)
+  SEGS.forEach(s => { const e = econ(s, BASE);
+    $(`vc-${s.id}`).textContent = num(e.vc, 1);
+    const c = $(`cm-${s.id}`); c.textContent = (e.cm < 0 ? '−' : '') + num(Math.abs(e.cm), 1); c.classList.toggle('down-bad', e.cm <= 0); });
+  $('fixTot').textContent = num(sum(S.fixCosts, c => c.lakh), 1);
+}
+
+/* ============================================================ figures */
+function renderFigures(M) {
+  const seg = S.seg ? SEG[S.seg] : null;
+  $('scopeHint').textContent = `${scopeName()} · ${monLong(S.t)}`;
+  $('kBepLabel').textContent = `Break-even sales · ${seg ? seg.name + ' · ' : ''}${monLong(S.t)}`;
+  $('kBep').textContent = tk(M.bep);
+  $('kBepNote').textContent = !isFinite(M.bepKg) ? 'Contribution is zero or negative: no volume covers the cost'
+    : seg ? `= ${fmtMt(M.bepKg)}, carrying ${tk(M.fc)} of fixed cost` : `= ${fmtMt(M.bepKg)} at this month's segment mix`;
+  $('kSales').textContent = tk(M.rev);
+  const above = M.rev - M.bep, sd = $('kSalesD'); sd.replaceChildren();
+  if (isFinite(above)) sd.appendChild(h('span', above >= 0 ? 'up-good' : 'down-bad', (above >= 0 ? '▲ ' : '▼ ') + tk(Math.abs(above)) + (above >= 0 ? ' above' : ' below') + ' break-even'));
+  else sd.textContent = fmtMt(M.kg) + ' sold';
+  $('kCm').textContent = tk(M.cm);
+  $('kCmD').textContent = `${perKg(M.cmPerKg)} per kg · ${pct(M.cmr)} of sales`;
+  $('kFc').textContent = tk(M.fc);
+  $('kFcD').textContent = `Tk ${num(M.kg ? M.fc / M.kg : 0, 1)} per kg sold` + (seg ? ` · ${pct(M.fcAll ? M.fc / M.fcAll : 0, 0)} of total` : '');
+  $('kProfit').textContent = tk(M.profit);
+  const ok = M.profit >= 0, pd = $('kProfitD'); pd.replaceChildren(statusEl(ok ? 'good' : 'critical', ok ? 'Profit' : 'Loss'));
+  $('tProfit').style.setProperty('--c', `var(--${ok ? 'good' : 'critical'})`);
+  if (isFinite(M.mos)) pd.appendChild(document.createTextNode(` · margin of safety ${pct(M.mos)}`));
+  const mon = MONTHS[ym(S.t).m].slice(0, 3);
+  if (M.beDay) { $('kDay').textContent = `${M.beDay.day} ${mon}`; $('kDayD').textContent = `${M.days.length - M.beDay.day} days of the month in profit`; }
+  else { $('kDay').textContent = 'Not reached'; $('kDayD').textContent = `Short by ${tk(M.fc - M.cm)} at month end`; }
+}
+
+/* ============================================================ 2 · contribution */
+function renderCm(M) {
+  const rows = [...M.rowsAll].sort((a, b) => b.cmkg - a.cmkg);
+  barRows($('cmKg'), rows.map(r => ({
+    name: r.seg.name, dim: S.seg && r.seg.id !== S.seg, end: perKg(r.cmkg),
+    parts: [{ v: Math.min(r.vc, r.price), color: 'color-mix(in srgb, var(--s2) 55%, var(--surface))' }, { v: r.cmkg, color: 'var(--s7)' }],
+    tip: { title: `${r.seg.name} · one kg`, rows: [
+      { label: 'Net selling price', value: perKg(r.price) },
+      ...r.parts.map(p => ({ label: p.c.name, value: '−' + num(p.v, 1), color: css('--s2'), rect: true })),
+      { label: 'Contribution', value: perKg(r.cmkg), color: css('--s7'), rect: true },
+      { label: 'Margin', value: pct(r.cmPct) } ] },
+  })), 'Contribution per kg by segment');
+  const byVal = [...M.rowsAll].sort((a, b) => b.cm - a.cm), totCm = sum(M.rowsAll, r => r.cm);
+  $('cmValSub').textContent = `Contribution per kg × kg sold in ${monLong(S.t)}. ${tk(totCm)} across all segments.`;
+  barRows($('cmVal'), byVal.map(r => ({
+    name: r.seg.name, dim: S.seg && r.seg.id !== S.seg, end: tk(r.cm), parts: [{ v: r.cm, color: 'var(--s7)' }],
+    tip: { title: r.seg.name, rows: [
+      { label: 'Sold', value: fmtMt(r.kg, 1) }, { label: 'Contribution per kg', value: perKg(r.cmkg) },
+      { label: 'Contribution', value: tk(r.cm), color: css('--s7'), rect: true },
+      { label: 'Share of total', value: pct(totCm ? r.cm / totCm : 0) } ] },
+  })), 'Contribution in value by segment');
+
+  // table
+  const t = $('econ'), cols = [['name', 'Segment', 0], ['price', 'Price / kg', 1], ['vc', 'Variable cost / kg', 1], ['cmkg', 'Contribution / kg', 1],
+    ['cmPct', 'Margin %', 1], ['mt', 'Sold (MT)', 1], ['rev', 'Sales', 1], ['fc', 'Fixed cost', 1], ['cm', 'Contribution', 1], ['share', 'Share of contribution', 1]];
+  const data = M.rowsAll.map(r => ({ ...r, name: r.seg.name, share: totCm ? r.cm / totCm : 0 }));
+  data.sort((a, b) => (typeof a[S.sort.k] === 'string' ? a[S.sort.k].localeCompare(b[S.sort.k]) : a[S.sort.k] - b[S.sort.k]) * S.sort.d);
+  t.replaceChildren();
+  const hr = t.createTHead().insertRow();
+  const tintCol = (c, color) => { c.classList.add('hl'); c.style.setProperty('--c', `var(--${color})`); };
+  cols.forEach(([k, lab, isNum]) => { const th = h('th', 'sortable' + (isNum ? ' num' : ''), lab + (S.sort.k === k ? (S.sort.d > 0 ? ' ↑' : ' ↓') : ''));
+    if (k === 'cmkg' || k === 'cm') tintCol(th, 's7'); if (k === 'fc') tintCol(th, 's3');
+    th.addEventListener('click', () => { S.sort = { k, d: S.sort.k === k ? -S.sort.d : (isNum ? -1 : 1) }; renderCm(M); }); hr.appendChild(th); });
+  const tb = t.createTBody();
+  data.forEach(r => {
+    const tr = tb.insertRow(); if (S.seg === r.seg.id) tr.className = 'sel';
+    tr.insertCell().textContent = r.name;
+    [perKg(r.price), perKg(r.vc), perKg(r.cmkg), pct(r.cmPct), num(r.mt, 1), tk(r.rev), tk(r.fc), tk(r.cm), pct(r.share)]
+      .forEach((v, i) => { const c = tr.insertCell(); c.className = 'num'; c.textContent = v; if (i === 2 || i === 7) tintCol(c, 's7'); if (i === 6) tintCol(c, 's3'); });
+  });
+  const A = { rev: sum(M.rowsAll, r => r.rev), kg: sum(M.rowsAll, r => r.kg) };
+  const f = t.createTFoot().insertRow();
+  ['All segments', perKg(A.kg ? A.rev / A.kg : 0), perKg(A.kg ? (A.rev - totCm) / A.kg : 0), perKg(A.kg ? totCm / A.kg : 0), pct(A.rev ? totCm / A.rev : 0),
+    num(A.kg / 1000, 1), tk(A.rev), tk(M.fcAll), tk(totCm), '100%'].forEach((v, i) => { const c = f.insertCell(); c.textContent = v; if (i) c.className = 'num';
+      if (i === 3 || i === 8) tintCol(c, 's7'); if (i === 7) tintCol(c, 's3'); });
+}
+
+/* ============================================================ 3 · break-even */
+function renderCvp(M) {
+  const xMaxMt = Math.max(M.kg / 1000 * 1.3, (isFinite(M.bepKg) ? M.bepKg / 1000 : 0) * 1.3, 10);
+  const xT = niceTicks(xMaxMt, 6), xMax = xT[xT.length - 1];
+  const revAt = t => t * 1000 * M.pricePerKg, costAt = t => M.fc + t * 1000 * M.vcPerKg;
+  const yMax = Math.max(revAt(xMax), costAt(xMax), 1);
+  const be = M.bepKg / 1000, act = M.kg / 1000, mon = MONTHS[ym(S.t).m].slice(0, 3);
+  const marks = [];
+  if (isFinite(be) && be <= xMax) marks.push({ x: be, y: revAt(be), color: css('--ink'), label: `Break-even ${num(be)} MT`, dx: -10, dy: -12, anchor: 'end' });
+  lineChart($('cvp'), {
+    aria: 'Revenue, total cost and fixed cost against monthly volume', height: 300, xMin: 0, xMax, yMax, padR: 92,
+    xTicks: xT, xFmt: v => num(v), xLabel: 'Volume sold (MT per month)', yFmt: tkAxis,
+    series: [
+      { color: css('--s3'), pts: [[0, M.fc], [xMax, M.fc]], endLabel: 'Fixed cost', nudge: 14 },
+      { color: css('--s2'), pts: [[0, M.fc], [xMax, costAt(xMax)]], endLabel: 'Total cost', nudge: 10 },
+      { color: css('--s1'), pts: [[0, 0], [xMax, revAt(xMax)]], endLabel: 'Revenue', nudge: -4 },
+    ],
+    refs: [{ x: act, label: `${mon} sold ${num(act)} MT` }],
+    marks, snap: v => Math.round(v), focusX: Math.round(act),
+    readout: v => ({ title: `${num(v)} MT per month`, rows: [
+      { label: 'Revenue', value: tk(revAt(v)), color: css('--s1') },
+      { label: 'Total cost', value: tk(costAt(v)), color: css('--s2') },
+      { label: 'Fixed cost', value: tk(M.fc), color: css('--s3') },
+      { label: revAt(v) >= costAt(v) ? 'Profit' : 'Loss', value: tk(Math.abs(revAt(v) - costAt(v))) } ] }),
+  });
+  table($('cvpTable'), ['Volume (MT)', 'Revenue', 'Total cost', 'Fixed cost', 'Profit / loss'],
+    niceTicks(xMax, 8).map(t => [num(t), tk(revAt(t)), tk(costAt(t)), tk(M.fc), tk(revAt(t) - costAt(t))]), [0, 1, 2, 3, 4]);
+}
+
+function renderTornado(M) {
+  const base = M.bep;
+  // the largest variable cost gets its own bar; the rest move together
+  const weight = c => sum(M.rows, r => r.kg * (r.parts.find(p => p.c === c)?.v || 0));
+  const big = [...S.varCosts].sort((a, b) => weight(b) - weight(a))[0];
+  const defs = [{ name: 'Selling price', sc: d => ({ ...BASE, price: d }) }];
+  if (big) defs.push({ name: big.name, sc: d => ({ ...BASE, vcId: big.id, vcPct: d }) });
+  if (S.varCosts.length > 1) defs.push({ name: 'Other variable costs', sc: d => ({ ...BASE, vcId: big.id, vcOtherPct: d }) });
+  defs.push({ name: 'Fixed cost', sc: d => ({ ...BASE, fc: d }) });
+  const drivers = defs.map(d => ({ name: d.name, lo: model(d.sc(-10)).bep - base, hi: model(d.sc(10)).bep - base }));
+  const size = d => Math.max(...[d.lo, d.hi].filter(isFinite).map(Math.abs), 0);
+  drivers.sort((a, b) => size(b) - size(a));
+  const host = $('tor'), W = Math.max(320, host.clientWidth), rowH = 50, pad = { l: 138, r: 74, t: 8, b: 26 };
+  const H = pad.t + drivers.length * rowH + pad.b, iw = W - pad.l - pad.r;
+  const ext = Math.max(...drivers.map(size), 1) * 1.05;
+  const x = v => pad.l + iw / 2 + v / ext * iw / 2;
+  const short = s => s.length > 20 ? s.slice(0, 19) + '…' : s;
+  const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + tk(Math.abs(v)).replace('Tk ', '');
+  const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Change in break-even sales when each driver moves 10 percent' });
+  [-ext, -ext / 2, 0, ext / 2, ext].forEach(v => svg.appendChild(el('text', { x: x(v), y: H - 6, 'text-anchor': 'middle', class: 'tick' }, (v > 0 ? '+' : '') + tkAxis(Math.round(v / 1e5) * 1e5))));
+  svg.appendChild(el('line', { x1: x(0), x2: x(0), y1: pad.t, y2: H - pad.b, stroke: css('--axis'), 'stroke-width': 1 }));
+  drivers.forEach((d, i) => {
+    const cy = pad.t + i * rowH + rowH / 2, stuck = !isFinite(d.lo) || !isFinite(d.hi);
+    svg.appendChild(el('text', { x: pad.l - 10, y: cy - 2, 'text-anchor': 'end', class: 'dlabel' }, short(d.name)));
+    svg.appendChild(el('text', { x: pad.l - 10, y: cy + 13, 'text-anchor': 'end', class: 'dlabel2' }, stuck ? 'one side: no break-even' : '−10% / +10%'));
+    [['−10%', d.lo], ['+10%', d.hi]].forEach(([lab, v], j) => {
+      if (!isFinite(v) || Math.abs(v) < 1) return;
+      const x0 = x(0), x1 = x(v), w = Math.abs(x1 - x0), bh = 14, yb = cy - bh / 2 + (j ? 9 : -9);
+      const left = v < 0, r = Math.min(4, w), xs = left ? x1 : x0;
+      // 4px rounded data-end, square at the zero line
+      const p = left ? `M${x0},${yb}H${xs + r}Q${xs},${yb} ${xs},${yb + r}V${yb + bh - r}Q${xs},${yb + bh} ${xs + r},${yb + bh}H${x0}Z`
+                     : `M${x0},${yb}H${x1 - r}Q${x1},${yb} ${x1},${yb + r}V${yb + bh - r}Q${x1},${yb + bh} ${x1 - r},${yb + bh}H${x0}Z`;
+      const bar = el('path', { d: p, fill: v < 0 ? css('--div-neg') : css('--div-pos'), tabindex: 0 });
+      const rows = [{ label: 'Break-even moves by', value: signed(v) }, { label: 'New break-even', value: tk(base + v) }];
+      bar.addEventListener('pointermove', ev => showTip(ev, `${d.name} ${lab}`, rows));
+      bar.addEventListener('pointerleave', hideTip);
+      bar.addEventListener('focus', () => { const b = bar.getBoundingClientRect(); showTip({ clientX: b.right, clientY: b.top }, `${d.name} ${lab}`, rows); });
+      bar.addEventListener('blur', hideTip);
+      svg.appendChild(bar);
+      svg.appendChild(el('text', { x: left ? x1 - 6 : x1 + 6, y: yb + 11, 'text-anchor': left ? 'end' : 'start', class: 'dlabel2' }, signed(v)));
+    });
+  });
+  host.replaceChildren(svg);
+  table($('torTable'), ['Driver', 'Break-even at −10%', 'Break-even at +10%', 'Change at −10%', 'Change at +10%'],
+    drivers.map(d => [d.name, tk(base + d.lo), tk(base + d.hi), isFinite(d.lo) ? signed(d.lo) : 'n/a', isFinite(d.hi) ? signed(d.hi) : 'n/a']), [1, 2, 3, 4]);
+}
+
+function renderSegBep(M) {
+  const basisName = { hours: 'Machine hours', volume: 'Volume (MT)', revenue: 'Revenue' }[S.alloc];
+  const basisFmt = v => S.alloc === 'hours' ? num(v) + ' h' : S.alloc === 'volume' ? num(v / 1000, 1) : tk(v);
+  $('segBepSub').textContent = `Shared fixed cost split by ${basisName.toLowerCase().replace(' (mt)', '')}, plus any cost charged straight to a segment.`;
+  const hl = c => { c.classList.add('hl'); c.style.setProperty('--c', 'var(--s1)'); };
+  const t = $('segBep'); t.replaceChildren();
+  const hr = t.createTHead().insertRow();
+  [['Segment', 0], [basisName, 1], ['Share', 1], ['Fixed cost carried', 1], ['Per kg sold', 1], ['Break-even (MT)', 1], ['Sold (MT)', 1], ['Result', 0]]
+    .forEach(([lab, n], i) => { const th = h('th', n ? 'num' : '', lab); if (i === 5) hl(th); hr.appendChild(th); });
+  const tb = t.createTBody();
+  const result = (soldKg, bepKg) => !isFinite(bepKg) ? statusEl('critical', 'No break-even')
+    : soldKg >= bepKg ? statusEl('good', `Above by ${num((soldKg - bepKg) / 1000, 1)} MT`) : statusEl('critical', `Below by ${num((bepKg - soldKg) / 1000, 1)} MT`);
+  M.rowsAll.forEach(r => {
+    const tr = tb.insertRow(); if (S.seg === r.seg.id) tr.className = 'sel';
+    tr.insertCell().textContent = r.seg.name;
+    [basisFmt(r.basis), pct(r.share), tk(r.fc), perKg(r.kg ? r.fc / r.kg : 0), num(r.bepKg / 1000, 1), num(r.mt, 1)]
+      .forEach((v, i) => { const c = tr.insertCell(); c.className = 'num'; c.textContent = v; if (i === 4) hl(c); });
+    tr.insertCell().appendChild(result(r.kg, r.bepKg));
+  });
+  const kg = sum(M.rowsAll, r => r.kg), cm = sum(M.rowsAll, r => r.cm), bepKg = cm > 0 ? M.fcAll / (cm / kg) : Infinity;
+  const f = t.createTFoot().insertRow();
+  ['Company', basisFmt(M.basisTot), '100%', tk(M.fcAll), perKg(kg ? M.fcAll / kg : 0), num(bepKg / 1000, 1), num(kg / 1000, 1)]
+    .forEach((v, i) => { const c = f.insertCell(); c.textContent = v; if (i) c.className = 'num'; if (i === 5) hl(c); });
+  f.cells[0].appendChild(h('div', 'minor', 'weighted mix'));
+  f.insertCell().appendChild(result(kg, bepKg));
+}
+
+function renderDay(M) {
+  const n = M.days.length, yMax = Math.max(M.fc, M.days[n - 1].cum, 1) * 1.05;
+  const mon = MONTHS[ym(S.t).m].slice(0, 3);
+  const marks = M.beDay ? [{ x: M.beDay.day, y: M.beDay.cum, color: css('--ink'), label: `Covered on ${M.beDay.day} ${mon}`, dx: -10, dy: -12, anchor: 'end' }] : [];
+  lineChart($('day'), {
+    aria: 'Contribution earned so far in the month against fixed cost', height: 290, xMin: 1, xMax: n, yMax, padR: 84,
+    xTicks: [1, 8, 15, 22, n], xFmt: v => `${v} ${mon}`, yFmt: tkAxis,
+    series: [{ color: css('--s7'), wash: true, pts: M.days.map(d => [d.day, d.cum]), endLabel: tk(M.days[n - 1].cum, 2).replace('Tk ', '') }],
+    refs: [{ y: M.fc, label: `Fixed cost ${tk(M.fc)}`, left: true }], marks,
+    snap: v => Math.round(v), focusX: M.beDay ? M.beDay.day : n,
+    readout: v => { const d = M.days[v - 1];
+      return { title: `${v} ${monLong(S.t)}`, rows: [
+        { label: 'Contribution so far', value: tk(d.cum), color: css('--s7') },
+        { label: 'Fixed cost', value: tk(M.fc) },
+        { label: d.cum >= M.fc ? 'Covered, profit so far' : 'Still to cover', value: tk(Math.abs(M.fc - d.cum)) },
+        { label: 'Sales that day', value: tk(d.sales) } ] }; },
+  });
+  table($('dayTable'), ['Day', 'Sales that day', 'Contribution so far', 'Still to cover'],
+    M.days.map(d => [`${d.day} ${mon}`, tk(d.sales), tk(d.cum), d.cum >= M.fc ? 'covered' : tk(M.fc - d.cum)]), [1, 2, 3]);
+}
+
+/* ============================================================ 4 · segment forecast */
+function forecast(M) {
+  SEGS.forEach(s => { if (S.fv[s.id] == null) S.fv[s.id] = trend(s.id, S.t, 1); });
+  const rows = M.rowsAll.map(r => { const f = S.fv[r.seg.id], kg = f * 1000, need = r.fc + S.target * r.share;
+    return { r, name: r.seg.name, f, kg, rev: kg * r.price, cm: kg * r.cmkg, fc: r.fc, need, price: r.price,
+             bepKg: r.bepKg, tgtKg: r.cmkg > 0 ? need / r.cmkg : Infinity, run: trend(r.seg.id, S.t, 1) }; });
+  const kg = sum(rows, x => x.kg), rev = sum(rows, x => x.rev), cm = sum(rows, x => x.cm), need = M.fcAll + S.target;
+  const cmkg = kg ? cm / kg : 0;
+  const all = { name: 'All segments', f: kg / 1000, kg, rev, cm, fc: M.fcAll, need, price: kg ? rev / kg : 0,
+                bepKg: cmkg > 0 ? M.fcAll / cmkg : Infinity, tgtKg: cmkg > 0 ? need / cmkg : Infinity, run: sum(rows, x => x.run) };
+  return { rows, all, scope: S.seg ? rows.find(x => x.r.seg.id === S.seg) : all };
+}
+const verdictOf = x => x.cm >= x.need ? ['good', 'Clears break-even and target'] : x.cm >= x.fc ? ['warning', 'Clears break-even, short of target'] : ['critical', 'Below break-even'];
+
+function renderForecast(M) {
+  const F = forecast(M), sc = F.scope, nt = S.t + 1, nMon = monLong(nt);
+  $('fcSub').textContent = `What ${nMon} is likely to sell, against what each segment needs to sell to break even and to reach the target profit.`;
+
+  // summary for the segment in scope
+  $('fcSumTitle').textContent = `${sc.name} · ${nMon}`;
+  const edited = Math.abs(sc.f - sc.run) > 0.05;
+  $('fcSumSub').textContent = edited ? `Forecast edited; the run rate gives ${num(sc.run, 1)} MT.` : 'Forecast from the run rate of the last three months and the season.';
+  const box = $('fcSum'); box.replaceChildren();
+  const list = h('div', 'figlist');
+  [['Forecast sales', tk(sc.rev), `${num(sc.f, 1)} MT`],
+   ['Break-even sales', tk(sc.bepKg * sc.price), `${num(sc.bepKg / 1000, 1)} MT covers ${tk(sc.fc)} of fixed cost`],
+   ['Sales for target profit', tk(sc.tgtKg * sc.price), `${num(sc.tgtKg / 1000, 1)} MT adds ${tk(sc.need - sc.fc)} of profit`]]
+    .forEach(([a, b, c], i) => { const d = h('div'); if (!i) d.style.setProperty('--c', 'var(--s1)');
+      d.append(h('div', 'label', a), h('div', 'value', b), h('div', 'minor', c)); list.appendChild(d); });
+  box.appendChild(list);
+  const [kind, words] = verdictOf(sc);
+  const meter = h('div', 'meter'); meter.style.background = `color-mix(in srgb, var(--${kind}) 18%, var(--surface))`;
+  const fill = h('div'); fill.style.width = Math.max(0, Math.min(100, sc.need > 0 ? sc.cm / sc.need * 100 : 100)) + '%'; fill.style.background = `var(--${kind})`;
+  const mk = h('div', 'mark'); mk.style.left = Math.min(100, sc.need > 0 ? sc.fc / sc.need * 100 : 100) + '%'; mk.title = 'Fixed cost';
+  meter.append(fill, mk);
+  meter.setAttribute('role', 'img'); meter.setAttribute('aria-label', `Forecast contribution ${tk(sc.cm)} of ${tk(sc.need)} needed`);
+  const lab = h('div', 'minor', `Forecast contribution ${tk(sc.cm)} of ${tk(sc.need)} needed. The tick marks fixed cost.`);
+  const v = h('div', 'verdict'); v.style.setProperty('--k', `var(--${kind})`); v.appendChild(statusEl(kind, words));
+  const gapKg = sc.kg - (kind === 'critical' ? sc.bepKg : sc.tgtKg);
+  if (isFinite(gapKg)) v.appendChild(document.createTextNode(kind === 'good' ? ` · ${num(gapKg / 1000, 1)} MT above the target volume.`
+    : kind === 'warning' ? ` · ${num(-gapKg / 1000, 1)} MT short of the target volume.` : ` · ${num(-gapKg / 1000, 1)} MT short of break-even.`));
+  box.append(meter, lab, v);
+
+  // chart: 12 months sold, 3 months forecast, the two volumes needed
+  const vol = i => S.seg ? MT[S.seg][i] : sum(SEGS, s => MT[s.id][i]);
+  const fut = hh => hh === 1 ? sc.f : S.seg ? trend(S.seg, S.t, hh) : sum(SEGS, s => trend(s.id, S.t, hh));
+  const x0 = S.t - 11, hist = []; for (let i = x0; i <= S.t; i++) hist.push([i, vol(i)]);
+  const fc = [[S.t, vol(S.t)], [S.t + 1, fut(1)], [S.t + 2, fut(2)], [S.t + 3, fut(3)]];
+  const bepMt = sc.bepKg / 1000, tgtMt = sc.tgtKg / 1000, refs = [{ x: S.t + 0.5, label: 'Forecast' }];
+  if (isFinite(bepMt)) refs.push({ y: bepMt, label: `Break-even ${num(bepMt)} MT` });
+  if (isFinite(tgtMt) && S.target > 0) refs.push({ y: tgtMt, label: `Target ${num(tgtMt)} MT` });
+  const valAt = i => i <= S.t ? vol(i) : fut(i - S.t);
+  $('fcChartTitle').textContent = `${sc.name}: sales volume and forecast`;
+  const shown = [...hist.map(p => p[1]), ...fc.map(p => p[1]), ...refs.filter(r => r.y != null).map(r => r.y)];
+  lineChart($('fcst'), {
+    aria: `${sc.name} monthly sales volume, forecast, break-even and target volume`, height: 300, xMin: x0, xMax: S.t + 3, padR: 132,
+    yMin: Math.min(...shown) * 0.8, yMax: Math.max(...shown) * 1.08,
+    xTicks: Array.from({ length: 8 }, (_, j) => x0 + j * 2), xFmt: monShort, yFmt: v => num(v), xLabel: 'MT per month',
+    series: [{ color: css('--s1'), pts: hist }, { color: css('--s1'), pts: fc, dash: '1 6', dots: true }],
+    refs, snap: v => Math.round(v), focusX: S.t + 1,
+    readout: i => { const mtv = valAt(i), isF = i > S.t; return { title: monLong(i) + (isF ? ' · forecast' : ''), rows: [
+      { label: isF ? 'Forecast volume' : 'Sold', value: num(mtv, 1) + ' MT', color: css('--s1') },
+      { label: isF ? 'Forecast sales' : 'Sales', value: tk(mtv * 1000 * sc.price) },
+      { label: 'Break-even volume', value: num(bepMt, 1) + ' MT' },
+      { label: 'Target volume', value: num(tgtMt, 1) + ' MT' } ] }; },
+  });
+  const all15 = Array.from({ length: 15 }, (_, j) => x0 + j);
+  table($('fcstTable'), ['Month', '', 'Volume (MT)', 'Sales', 'Against break-even'],
+    all15.map(i => { const mtv = valAt(i); return [monLong(i), i > S.t ? 'Forecast' : 'Sold', num(mtv, 1), tk(mtv * 1000 * sc.price),
+      isFinite(bepMt) ? (mtv >= bepMt ? '+' : '−') + num(Math.abs(mtv - bepMt), 1) + ' MT' : 'n/a']; }), [2, 3, 4]);
+
+  // table: one row per segment, forecast volume editable
+  const hl = c => { c.classList.add('hl'); c.style.setProperty('--c', 'var(--s1)'); };
+  const t = $('fcTable'); t.replaceChildren();
+  const hr = t.createTHead().insertRow();
+  [['Segment', 0], ['Contribution / kg', 1], ['Break-even (MT)', 1], ['Break-even sales', 1], ['For target (MT)', 1], ['For target sales', 1],
+   [`${monShort(nt)} forecast (MT)`, 1], ['Forecast sales', 1], ['Forecast contribution', 1], ['Result', 0]]
+    .forEach(([lab, n], i) => { const th = h('th', n ? 'num' : '', lab); if (i === 6) hl(th); hr.appendChild(th); });
+  const tb = t.createTBody();
+  F.rows.forEach(x => {
+    const tr = tb.insertRow(); if (S.seg === x.r.seg.id) tr.className = 'sel';
+    const n = tr.insertCell(); n.textContent = x.name; n.appendChild(h('div', 'minor', `line capacity ${num(x.r.seg.cap)} MT`));
+    [perKg(x.r.cmkg), num(x.bepKg / 1000, 1), tk(x.bepKg * x.price), num(x.tgtKg / 1000, 1), tk(x.tgtKg * x.price)]
+      .forEach(val => { const c = tr.insertCell(); c.className = 'num'; c.textContent = val; });
+    const ic = tr.insertCell(); ic.className = 'num'; hl(ic);
+    const inp = h('input', 'cin wide'); inp.type = 'number'; inp.step = '1'; inp.min = '0'; inp.value = x.f; inp.setAttribute('aria-label', `Forecast MT for ${x.name}`);
+    if (x.f > x.r.seg.cap) { inp.classList.add('at-limit'); inp.title = 'Above line capacity'; }
+    inp.addEventListener('change', () => { S.fv[x.r.seg.id] = Math.max(0, parseFloat(inp.value) || 0); renderForecast(M); });
+    ic.appendChild(inp);
+    [tk(x.rev), tk(x.cm)].forEach(val => { const c = tr.insertCell(); c.className = 'num'; c.textContent = val; });
+    tr.insertCell().appendChild(statusEl(...verdictOf(x)));
+  });
+  const a = F.all, f = t.createTFoot().insertRow();
+  ['Company', perKg(a.kg ? a.cm / a.kg : 0), num(a.bepKg / 1000, 1), tk(a.bepKg * a.price), num(a.tgtKg / 1000, 1), tk(a.tgtKg * a.price), num(a.f, 1), tk(a.rev), tk(a.cm)]
+    .forEach((val, i) => { const c = f.insertCell(); c.textContent = val; if (i) c.className = 'num'; if (i === 6) hl(c); });
+  f.cells[0].appendChild(h('div', 'minor', 'forecast mix'));
+  f.insertCell().appendChild(statusEl(...verdictOf(a)));
+}
+
+/* ============================================================ wiring */
+let M = null;
+function renderResults() {
+  M = model(BASE);
+  renderFigures(M); renderCm(M); renderCvp(M); renderTornado(M); renderSegBep(M); renderDay(M); renderForecast(M);
+}
+for (let i = FIRST_PICK; i <= LAST; i++) $('fMonth').add(new Option(monLong(i), i));
+$('fMonth').value = S.t;
+SEGS.forEach(s => { $('fSeg').add(new Option(s.name, s.id)); });
+$('aTo').add(new Option('Shared by all segments', '')); SEGS.forEach(s => $('aTo').add(new Option(s.name + ' only', s.id)));
+$('fMonth').addEventListener('change', e => { S.t = +e.target.value; S.fv = {}; renderResults(); });
+$('fSeg').addEventListener('change', e => { S.seg = e.target.value; renderResults(); });
+$('fAlloc').addEventListener('change', e => { S.alloc = e.target.value; renderResults(); });
+$('pTarget').addEventListener('input', e => { S.target = Math.max(0, +e.target.value || 0) * 1e5; renderForecast(M); });
+$('fcReset').addEventListener('click', () => { S.fv = {}; renderForecast(M); });
+
+$('aType').addEventListener('change', e => { const v = e.target.value;
+  $('aAmtLabel').textContent = v === 'kg' ? 'Amount (Tk per kg)' : v === 'pct' ? 'Amount (% of price)' : 'Amount (Tk lakh per month)';
+  $('aToWrap').classList.toggle('hidden', v !== 'fix'); });
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('aName').value.trim(), type = $('aType').value, amt = parseFloat($('aAmt').value), msg = $('addMsg');
+  if (!name) { msg.textContent = 'Give the cost a name.'; $('aName').focus(); return; }
+  if (!isFinite(amt) || amt < 0) { msg.textContent = 'Enter an amount of zero or more.'; $('aAmt').focus(); return; }
+  if (type === 'pct' && amt > 100) { msg.textContent = 'A share of price cannot be above 100%.'; $('aAmt').focus(); return; }
+  if ([...S.varCosts, ...S.fixCosts].some(c => c.name.toLowerCase() === name.toLowerCase())) { msg.textContent = 'That cost is already on the sheet.'; $('aName').focus(); return; }
+  if (type === 'fix') S.fixCosts.push({ id: 'f' + (++uid), name, lakh: amt, to: $('aTo').value });
+  else S.varCosts.push({ id: 'v' + (++uid), name, unit: type, vals: Object.fromEntries(SEGS.map(s => [s.id, amt])) });
+  msg.textContent = ''; $('aName').value = ''; $('aAmt').value = '';
+  renderCosts(); renderResults();
+});
+$('resetCosts').addEventListener('click', () => { loadDefaults(); $('addMsg').textContent = ''; renderCosts(); renderResults(); });
+
+document.querySelectorAll('.viewbtn').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.view, chart = $(k), tbl = $(k + 'Table'), showTable = tbl.classList.contains('hidden');
+  tbl.classList.toggle('hidden', !showTable); chart.classList.toggle('hidden', showTable);
+  b.textContent = showTable ? 'Chart view' : 'Table view';
+  if (!showTable) renderResults();          // a chart drawn while hidden has no width: redraw it
+}));
+// two views: Costing (cost sheet, contribution) and BEP (break-even, forecast)
+const TABS = ['costing', 'bep'];
+function showTab(name, fromClick) {
+  TABS.forEach(k => { const on = k === name, b = $('tab-' + k);
+    $('panel-' + k).classList.toggle('hidden', !on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+  if (fromClick) { try { history.replaceState(null, '', '#' + name); } catch (e) { /* no history on some hosts */ } }
+  renderResults();                           // charts drawn while their tab was hidden have no width: redraw
+  if (fromClick) { const top = $('panel-' + name).getBoundingClientRect().top + scrollY - 96; if (scrollY > top) scrollTo({ top }); }
+}
+TABS.forEach((k, i) => {
+  $('tab-' + k).addEventListener('click', () => showTab(k, true));
+  $('tab-' + k).addEventListener('keydown', e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]; showTab(next, true); $('tab-' + next).focus(); });
+});
+function themeLabel() { const dark = document.documentElement.dataset.theme === 'dark' ||
+  (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches); $('theme').textContent = dark ? 'Light mode' : 'Dark mode'; return dark; }
+$('theme').addEventListener('click', () => { document.documentElement.dataset.theme = themeLabel() ? 'light' : 'dark'; themeLabel(); renderResults(); });
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderResults, 150); });
+themeLabel();
+loadDefaults();
+renderCosts();
+showTab(location.hash === '#bep' ? 'bep' : 'costing', false);
+</script>
+<a href="../#work" style="position:fixed;left:16px;bottom:16px;z-index:9999;background:#ffcf24;color:#17181a;font:600 14px/1 system-ui,sans-serif;padding:13px 16px;border-radius:4px;text-decoration:none;box-shadow:0 1px 4px rgba(0,0,0,.3)">Back to portfolio</a>
+</body>
+</html>

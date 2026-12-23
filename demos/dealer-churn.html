@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lost dealers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+:root { color-scheme:light; --page:#fafafa; --card:#fff; --raise:#f1f1f2; --ink:#171717; --ink2:#525252; --mute:#6b6b6e; --line:rgba(23,23,23,.1); --loss:#b23a2e; --on:#fff; --bar:#b9b9bd; --bar2:#dcdcdf; --shade:rgba(23,23,23,.35); }
+@media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) { color-scheme:dark; --page:#141415; --card:#19191b; --raise:#232325; --ink:#ededed; --ink2:#a9a9ae; --mute:#929298; --line:rgba(237,237,237,.11); --loss:#e4705f; --on:#1a0f0d; --bar:#606066; --bar2:#3a3a3e; --shade:rgba(0,0,0,.6); } }
+:root[data-theme="dark"] { color-scheme:dark; --page:#141415; --card:#19191b; --raise:#232325; --ink:#ededed; --ink2:#a9a9ae; --mute:#929298; --line:rgba(237,237,237,.11); --loss:#e4705f; --on:#1a0f0d; --bar:#606066; --bar2:#3a3a3e; --shade:rgba(0,0,0,.6); }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:14px/20px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; font-variant-numeric:tabular-nums; }
+h1,h2,h3,p,ul,dl,dd { margin:0; } ul { padding:0; list-style:none; }
+button,select,input { font:inherit; color:inherit; } button { cursor:pointer; background:none; border:0; padding:0; text-align:left; }
+:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+.wrap { max-width:1440px; margin:0 auto; padding:0 32px 64px; }
+.top { display:flex; flex-wrap:wrap; align-items:center; gap:12px; min-height:64px; padding:12px 0; }
+.top p { color:var(--mute); margin-right:auto; }
+h1 { font-size:28px; line-height:32px; font-weight:500; margin-right:8px; } h2 { font-size:18px; line-height:24px; font-weight:500; } h3 { font-size:14px; font-weight:500; }
+.sub { color:var(--ink2); } .mute,small { color:var(--mute); font-size:13px; } small { display:block; font-weight:400; line-height:16px; }
+.ctl,.top select,.bar select,.bar input { height:36px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); transition:background-color 150ms; } .ctl:hover { background:var(--raise); }
+.ctl.main { background:var(--ink); color:var(--page); border-color:var(--ink); } .ctl.main:hover { background:var(--ink2); } .ctl.s { height:32px; font-size:13px; }
+
+.stats { display:grid; grid-template-columns:1fr 1.4fr 1fr 1.2fr 1fr; border-block:1px solid var(--line); }
+.stats > * { padding:20px 24px; border-left:1px solid var(--line); } .stats > :first-child { padding-left:0; border-left:0; }
+.stats b { display:block; font-size:30px; line-height:36px; font-weight:500; margin:4px 0; } .stats .hot b { color:var(--loss); } .stats span { display:block; color:var(--ink2); } .stats button:hover small { color:var(--ink); } .stats button small { text-decoration:underline; text-underline-offset:3px; }
+
+.lead { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:32px 48px; padding:32px 0 40px; }
+.lead h2 + p { margin:4px 0 16px; }
+.sum { min-width:560px; margin:0 0 12px; } .sum i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:8px; background:var(--bar); } .sum .k { background:var(--loss); }
+svg { display:block; } svg text { font:12px "IBM Plex Sans",system-ui,sans-serif; fill:var(--mute); } svg .v { fill:var(--ink); font-weight:500; }
+#chart svg { width:100%; height:auto; min-width:620px; } .grid { stroke:var(--line); } .base { stroke:var(--mute); }
+.d { fill:var(--bar); } .d.k { fill:var(--loss); } .mon { cursor:pointer; outline-offset:-2px; } .area { fill:transparent; } .mon:hover .area { fill:var(--raise); } .mon:hover text { fill:var(--ink); } .off { opacity:.3; }
+.side { display:grid; gap:32px; align-content:start; }
+.rank { margin-top:8px; } .rank button { display:grid; grid-template-columns:1fr auto 72px; gap:0 12px; width:calc(100% + 16px); margin:0 -8px; padding:8px; border-radius:8px; transition:background-color 150ms; } .rank button:hover,.rank button[aria-pressed="true"] { background:var(--raise); } .rank span:nth-child(n+2) { text-align:right; color:var(--ink2); } .rank u { grid-column:1/-1; height:4px; margin-top:4px; border-radius:2px; background:var(--bar2); overflow:hidden; } .rank u i { display:block; height:100%; background:var(--ink2); } .rank .most u i { background:var(--loss); }
+
+.block { border-top:1px solid var(--line); padding-top:24px; margin-bottom:40px; }
+.bar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:12px; } .tabs { display:flex; gap:4px; margin-right:auto; }
+.tabs button { height:36px; padding:0 12px; border-radius:8px; color:var(--ink2); transition:background-color 150ms; } .tabs button:hover { background:var(--raise); } .tabs button[aria-pressed="true"] { background:var(--raise); color:var(--ink); font-weight:500; }
+.sc { overflow-x:auto; } table { border-collapse:collapse; width:100%; } th,td { text-align:left; vertical-align:top; padding:12px 16px 12px 0; border-bottom:1px solid var(--line); white-space:nowrap; } th { font-size:13px; font-weight:400; color:var(--mute); vertical-align:bottom; padding-block:8px; } .n { text-align:right; }
+th button { color:inherit; } th button:hover,th[aria-sort] button { color:var(--ink); } th.n button { text-align:right; }
+.led { min-width:1240px; } .led tbody tr { cursor:pointer; transition:background-color 150ms; } .led tbody tr:hover td { background:var(--raise); } .led td:first-child,.led th:first-child { position:sticky; left:0; background:var(--page); padding-left:8px; z-index:1; }
+.led .id { font-weight:500; } .led tr:hover .id { text-decoration:underline; text-underline-offset:3px; } .strip { padding-block:8px; } .tick { fill:var(--ink); } .gone { stroke:var(--loss); stroke-width:2; } .led tfoot td { border:0; }
+.none { padding:32px 0; color:var(--ink2); }
+
+.pairs { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:40px 48px; } .pairs .block { margin:0; }
+.coh { border-collapse:separate; border-spacing:2px; min-width:720px; margin:12px 0; } .coh th,.coh td { border:0; padding:0; text-align:center; height:32px; vertical-align:middle; } .coh th.l { text-align:left; padding-right:12px; } .coh tbody th { color:var(--ink); position:sticky; left:0; background:var(--page); } .c { border-radius:4px; min-width:44px; }
+.c0 { background:var(--raise); } .c1 { background:color-mix(in oklab,var(--loss) 14%,var(--page)); } .c2 { background:color-mix(in oklab,var(--loss) 28%,var(--page)); } .c3 { background:color-mix(in oklab,var(--loss) 45%,var(--page)); } .c4 { background:var(--loss); color:var(--on); }
+.scale { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13px; color:var(--ink2); } .scale i { display:inline-block; width:20px; height:12px; border-radius:3px; margin-right:8px; vertical-align:-1px; }
+.mini td,.mini th { padding:8px 0 8px 12px; } .mini td:first-child,.mini th:first-child { padding-left:0; } .mini { margin-top:8px; } .stack { display:grid; gap:40px; align-content:start; }
+.rules { display:grid; grid-template-columns:repeat(3,1fr); gap:20px 48px; margin-top:12px; color:var(--ink2); } .rules b { display:block; color:var(--ink); font-weight:500; }
+
+dialog { position:fixed; inset:0 0 0 auto; width:min(560px,100vw); height:100dvh; max-height:none; max-width:none; margin:0; border:0; border-left:1px solid var(--line); padding:24px 32px 32px; background:var(--card); color:var(--ink); overflow-y:auto; } dialog::backdrop { background:var(--shade); } dialog[open] { animation:in 220ms cubic-bezier(.22,1,.36,1); } @keyframes in { from { opacity:0; transform:translateX(12px); } }
+.dh { display:flex; justify-content:space-between; gap:16px; } .dh h2 { font-size:28px; line-height:32px; } .story { font-size:16px; line-height:24px; margin:16px 0 20px; }
+.facts { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px 20px; padding:16px 0; border-block:1px solid var(--line); } .facts dt { color:var(--mute); font-size:13px; } .facts dd { font-size:16px; font-weight:500; }
+dialog section { margin-top:28px; } dialog svg { width:100%; height:auto; margin-top:8px; } .prod { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:8px; color:var(--ink2); } .order { fill:var(--ink2); } .hit { fill:transparent; } .exp { stroke:var(--mute); stroke-dasharray:3 3; }
+.act { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-top:8px; }
+#tip { position:fixed; z-index:9; display:none; pointer-events:none; max-width:280px; padding:8px 12px; background:var(--ink); color:var(--page); border-radius:8px; font-size:13px; line-height:18px; } #tip div:first-child { font-weight:500; }
+[hidden] { display:none !important; } @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+@media (max-width:1000px) { .lead,.pairs { grid-template-columns:minmax(0,1fr); } .stats { grid-template-columns:1fr 1fr; } .stats > * { padding:16px 0; border:0; } .rules { grid-template-columns:1fr; } }
+@media (max-width:600px) { .wrap { padding:0 16px 40px; } .top p { flex:1 0 100%; order:3; } h1 { margin-right:auto; } dialog { padding:16px; } .stats b { font-size:26px; } .facts { grid-template-columns:1fr 1fr; } .tabs { flex:1 0 100%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Lost dealers</h1><p>December 2025 to 30 November 2026, sample data</p>
+    <select id="area" aria-label="Area"><option value="">All areas</option><option>North</option><option>South</option><option>East</option><option>West</option></select>
+    <button type="button" class="ctl" id="theme">Dark mode</button>
+  </header>
+  <div class="stats" id="stats"></div>
+
+  <div class="lead">
+    <section>
+      <h2>Sales lost, by the month dealers left</h2><p class="sub" id="chartSay"></p>
+      <div class="sc"><table class="mini sum" id="groups"></table></div>
+      <p class="mute">Bar height is the average monthly sales of all dealers lost that month, added together</p>
+      <div class="sc" id="chart"></div>
+    </section>
+    <div class="side">
+      <section><h3>How long they had been with us</h3><ul class="rank" id="ages"></ul></section>
+      <section><h3>How they left</h3><ul class="rank" id="hows"></ul></section>
+    </div>
+  </div>
+
+  <section class="block" id="ledger" aria-label="Dealer list">
+    <div class="bar"><div class="tabs" id="tabs" role="group" aria-label="Status"></div><button type="button" class="ctl" id="clear" hidden></button><input type="search" id="q" placeholder="Search" aria-label="Search dealer or sales executive"></div>
+    <div class="sc" tabindex="0" role="region" aria-label="Dealers"><table class="led"><thead id="mh"></thead><tbody id="mb"></tbody></table></div>
+    <button type="button" class="ctl" id="more" style="margin-top:16px"></button>
+  </section>
+
+  <div class="pairs">
+    <section class="block">
+      <h2>How long new dealers stay</h2><p class="sub" id="cohSay"></p>
+      <div class="sc" tabindex="0" role="region" aria-label="Cohort table"><table class="coh" id="cohort"></table></div>
+      <div class="scale"><span>Months after first order, all areas</span><span><i class="c0"></i>95% or more</span><span><i class="c1"></i>90s</span><span><i class="c2"></i>80s</span><span><i class="c3"></i>70s</span><span><i class="c4"></i>Under 70%</span></div>
+    </section>
+    <div class="block stack">
+      <section><h3>Dealers lost out of every 100</h3><table class="mini" id="areas"></table></section>
+      <section><h3>Does calling help?</h3><table class="mini" id="help"></table><p class="mute" style="margin-top:8px">The test group is small, so read this as an early sign</p></section>
+      <section><h3>What changes before a dealer leaves</h3><table class="mini" id="signs"></table></section>
+    </div>
+  </div>
+
+  <section class="block" style="margin:40px 0 0">
+    <h2>What the words mean</h2>
+    <div class="rules">
+      <p><b>Late</b>No order for more than 1.5 times the dealer's usual gap. We aim to call within 7 days.</p>
+      <p><b>Lost</b>No order for 2 times the usual gap, or 90 days, whichever comes first. A new dealer's gap starts at 30 days.</p>
+      <p><b>Average monthly sales</b>The average order before the last three, times how often the dealer orders. Dealers are ranked by this, and the first 30% of all dealers are the top dealers.</p>
+      <p><b>How they left</b>Read from the order pattern: order size, products and payment. It is not a reason the dealer gave.</p>
+      <p><b>Ordered again</b>A new order within 45 days of turning late.</p>
+      <p><b>Risk</b>A logistic regression on past dealers. <span id="mtest"></span></p>
+    </div>
+  </section>
+</div>
+<dialog id="dlg" aria-labelledby="dn"><div id="card"></div></dialog>
+<div id="tip" role="tooltip"></div>
+
+<script>
+/* ---------- sample data: order histories built from a fixed seed ---------- */
+var DAY0 = Date.UTC(2025, 5, 1), TODAY = 547, JOIN = 183, HAZARD = 273, START = 426; // 30 Nov 2026, 1 Dec 2025, 1 Mar 2026, 1 Aug 2026
+var AREAS = ["North","South","East","West"], MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+var RULE = {late:1.5, lost:2, lostDays:90, contact:7, back:45};
+var seed = 23;
+function R() { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+function norm() { return Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(6.2832 * R()); }
+function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); var h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; }
+// a new dealer has no rhythm yet: assume 30 days until there are 3 gaps to learn from
+function usualGap(o, i) { if (i < 3) return 30; var g = []; for (var j = Math.max(1, i - 9); j <= i; j++) g.push(o[j].d - o[j - 1].d); return median(g); }
+function makeDealer(n) {
+  var area = AREAS[n % 4], g = 14 + R() * 19, val = 40 + R() * R() * 380, prod = 7 + Math.floor(R() * 13), pay = 3 + R() * 8;
+  var m = {id:"D-" + String(n + 101), area:area, exec:area + " " + (1 + Math.floor(n / 4) % 3), o:[], ev:[]};
+  var day = n < 120 ? Math.floor(R() * g) : JOIN + Math.floor((n - 120 + R()) / 200 * (TODAY - JOIN)), first = day, dec = 0, ends = false, soft = 1;
+  while (day <= TODAY) {
+    var lv = Math.min(dec / 4, 1);
+    m.o.push({d:day, v:val * (1 - .5 * lv * soft) * (1 + .13 * norm()), p:Math.max(1, Math.round(prod * (1 - .42 * lv * soft) + .7 * norm())), pay:Math.max(0, Math.round(pay + 13 * lv * soft + 1.6 * norm()))});
+    var i = m.o.length - 1, gap = Math.max(4, Math.round(g * (1 + .14 * norm()) * (1 + .15 * lv))), stop = false;
+    var u = usualGap(m.o, i);
+    if (dec) { dec++; if (dec > 5) { if (ends) stop = true; dec = 0; } }
+    else if (day >= JOIN) {
+      var x = R(), h = (n >= 120 && day - first < 120 ? .09 : .05) * gap / 30;
+      if (x < h * (i < 6 ? 1 : .25)) stop = true;
+      else if (x < h) { dec = 1; ends = R() < .8; soft = .6 + R() * .6; }
+      else if (R() < .05) gap = Math.round(u * (1.6 + R() * .35));
+    }
+    if (stop || gap > RULE.late * u) {
+      var late = day + Math.floor(RULE.late * u) + 1, grp = late < START ? "none" : R() < .25 ? "control" : "follow";
+      var when = R() < .8 ? late + 1 + Math.floor(R() * 6) : late + 8 + Math.floor(R() * 6), kind = R() < .6 ? "call" : "visit";
+      if (stop) gap = R() < (grp === "follow" ? .52 : .24) ? late - day + 3 + Math.floor(R() * 26) : 9999;
+      if (late <= TODAY) m.ev.push({late:late, group:grp, contact:grp === "follow" && when <= TODAY && when < day + gap ? when : null, kind:kind});
+    }
+    day += gap;
+  }
+  return m;
+}
+var DEALERS = []; for (var n = 0; n < 320; n++) DEALERS.push(makeDealer(n));
+
+/* ---------- the rules ---------- */
+function sum(a, f) { return a.reduce(function (t, x) { return t + f(x); }, 0); }
+function mean(a, f) { return a.length ? sum(a, f) / a.length : 0; }
+function lostAfter(u) { return Math.min(RULE.lost * u, RULE.lostDays); }
+// where a dealer stands on day t, using only what was known by then
+function stand(m, t) {
+  var i = m.o.length - 1; while (i >= 0 && m.o[i].d > t) i--;
+  if (i < 0) return null;
+  var u = usualGap(m.o, i), last = m.o[i].d, since = t - last, a = m.o.slice(i - 2, i + 1), b = m.o.slice(Math.max(0, i - 8), i - 2);
+  function ch(k) { return i < 5 ? 0 : mean(a, function (o) { return o[k]; }) / mean(b, function (o) { return o[k]; }) - 1; }
+  var s = {m:m, id:m.id, area:m.area, exec:m.exec, i:i, u:u, last:last, since:since, over:since / u, next:last + Math.round(u),
+    lateDay:last + Math.floor(RULE.late * u) + 1, lostDay:last + Math.ceil(lostAfter(u)),
+    size:ch("v"), prod:ch("p"), pay:i < 5 ? 0 : mean(a, function (o) { return o.pay; }) - mean(b, function (o) { return o.pay; }),
+    slow:i < 5 ? 0 : (m.o[i].d - m.o[i - 2].d) / 2 / u - 1, month:mean(i < 5 ? m.o.slice(0, i + 1) : b, function (o) { return o.v; }) * 30 / u};
+  s.status = since >= lostAfter(u) ? "Lost" : since > RULE.late * u ? "Late" : "Ordering";
+  return s;
+}
+// every day a dealer crossed the lost line
+DEALERS.forEach(function (m) {
+  m.lost = [];
+  for (var i = 0; i < m.o.length; i++) { var d = m.o[i].d + Math.ceil(lostAfter(usualGap(m.o, i))); if (d <= TODAY && (i === m.o.length - 1 || m.o[i + 1].d > d)) m.lost.push({d:d, i:i}); }
+});
+function dayOf(y, mo) { return Math.round((Date.UTC(y, mo, 1) - DAY0) / 864e5); }
+var MONTHS = [5,6,7,8,9,10].map(function (mo) { return {name:MN[mo], a:dayOf(2026, mo), b:dayOf(2026, mo + 1) - 1}; });
+function churn(D, M) {
+  var act = D.filter(function (m) { var s = stand(m, M.a - 1); return s && s.status !== "Lost"; }).length;
+  var lost = sum(D, function (m) { return m.lost.filter(function (l) { return l.d >= M.a && l.d <= M.b; }).length; });
+  return {act:act, lost:lost, rate:act ? lost / act * 100 : 0};
+}
+
+/* ---------- logistic regression: chance of being lost in the next 60 days ---------- */
+var FEAT = ["size","prod","pay","slow","over"];
+function snaps(ts) {
+  var out = [];
+  ts.forEach(function (t) { DEALERS.forEach(function (m) { var s = stand(m, t); if (s && s.status !== "Lost") out.push({x:FEAT.map(function (k) { return s[k]; }), y:m.lost.some(function (l) { return l.d > t && l.d <= t + 60; }) ? 1 : 0}); }); });
+  return out;
+}
+var MODEL = (function () {
+  var T = snaps([2,3,4,5,6].map(function (mo) { return dayOf(2026, mo + 1) - 1; })), n = T.length;
+  var mu = FEAT.map(function (_, j) { return mean(T, function (r) { return r.x[j]; }); });
+  var sd = FEAT.map(function (_, j) { return Math.sqrt(mean(T, function (r) { return Math.pow(r.x[j] - mu[j], 2); })) || 1; });
+  var w = FEAT.map(function () { return 0; }), b = 0;
+  T.forEach(function (r) { r.z = r.x.map(function (v, j) { return (v - mu[j]) / sd[j]; }); });
+  for (var it = 0; it < 800; it++) {
+    var gw = w.map(function (v) { return .002 * v; }), gb = 0;
+    T.forEach(function (r) { var e = 1 / (1 + Math.exp(-b - r.z.reduce(function (t, v, j) { return t + v * w[j]; }, 0))) - r.y; gb += e / n; r.z.forEach(function (v, j) { gw[j] += e * v / n; }); });
+    b -= .8 * gb; w = w.map(function (v, j) { return v - .8 * gw[j]; });
+  }
+  function score(x) { var c = x.map(function (v, j) { return (v - mu[j]) / sd[j] * w[j]; }); return {p:1 / (1 + Math.exp(-b - c.reduce(function (t, v) { return t + v; }, 0))), c:c}; }
+  // checked on the two later months the model did not learn from
+  var V = snaps([dayOf(2026, 8) - 1, dayOf(2026, 9) - 1]), hi = V.filter(function (r) { return score(r.x).p >= .4; }), all = sum(V, function (r) { return r.y; });
+  return {score:score, w:w, hi:hi.length, hit:mean(hi, function (r) { return r.y; }) * 100, base:all / V.length * 100, found:all ? sum(hi, function (r) { return r.y; }) / all * 100 : 0};
+})();
+
+
+/* ---------- cohorts: dealers grouped by the month of their first order ---------- */
+var COH = []; for (var c0 = -1; c0 <= 10; c0++) COH.push((function (mo) {
+  var a = dayOf(2026, mo), b = dayOf(2026, mo + 1) - 1, D = DEALERS.filter(function (m) { return m.o[0].d >= a && m.o[0].d <= b; }), v = [];
+  for (var k = 1; k <= 11 && b + 30 * k <= TODAY; k++) v.push(D.filter(function (m) { return stand(m, m.o[0].d + 30 * k).status !== "Lost"; }).length);
+  return {name:MN[(mo + 12) % 12] + " " + (mo < 0 ? 2025 : 2026), n:D.length, v:v};
+})(c0));
+function keptAt(k) { var C = COH.filter(function (c) { return c.v.length >= k; }); return sum(C, function (c) { return c.v[k - 1]; }) / sum(C, function (c) { return c.n; }) * 100; }
+
+
+/* ---------- customer file: start date, products, unpaid balance ---------- */
+var FAMILY = ["Shopping bag","Food pouch","Zipper bag","Courier bag","Liner film","Shrink film","Bread bag","Garment bag"], SIZE = ["small","medium","large"], CAT = [];
+SIZE.forEach(function (z) { FAMILY.forEach(function (f) { CAT.push(f + ", " + z); }); });
+seed = 77;
+DEALERS.forEach(function (m, n) {
+  m.start = n < 120 ? m.o[0].d - Math.round(30 + R() * R() * 3300) : m.o[0].d;
+  var turn = Math.floor(R() * 24), step = [1,5,7,11][Math.floor(R() * 4)];
+  m.list = CAT.map(function (_, i) { return CAT[(turn + i * step) % 24]; });
+  m.r1 = R(); m.r2 = R();
+});
+
+/* ---------- helpers ---------- */
+var st = {area:"", tab:"Lost", q:"", sort:"month", dir:-1, more:false, f:null}, YEARAGO = TODAY - 364;
+function el(id) { return document.getElementById(id); }
+function fx(v, d) { return v.toLocaleString("en-US", {minimumFractionDigits:d || 0, maximumFractionDigits:d || 0}); }
+function when(d, y) { var x = new Date(DAY0 + d * 864e5); return x.getUTCDate() + " " + MN[x.getUTCMonth()] + (y ? " " + x.getUTCFullYear() : ""); }
+function tk(k) { return k >= 1000 ? "Tk " + fx(k / 1000, 1) + "M" : "Tk " + fx(k) + "k"; }
+function many(n, w) { return fx(n) + " " + w + (n === 1 ? "" : "s"); }
+function age(d) { var m = Math.max(1, Math.round(d / 30.4)), y = Math.floor(m / 12); m %= 12; return (y ? many(y, "year") : "") + (y && m ? " " : "") + (m ? many(m, "month") : ""); }
+function pct(v) { var r = Math.round(v * 100); return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r) + "%"; }
+function tip(a) { return ' data-tip="' + a.join("|") + '"'; }
+function total(L, k) { return sum(L, function (s) { return s[k]; }); }
+
+var ALL = DEALERS.map(function (m) {
+  var s = stand(m, TODAY), r = MODEL.score(FEAT.map(function (k) { return s[k]; }));
+  s.risk = r.p * 100;
+  s.ev = s.status === "Ordering" ? null : m.ev.filter(function (e) { return e.late > s.last; })[0] || null;
+  s.age = (s.status === "Lost" ? s.last : TODAY) - m.start;
+  // the 60 days up to the last order, against the 60 days before that
+  s.two = m.o.filter(function (o) { return o.d > s.last - 60 && o.d <= s.last; });
+  s.prev = m.start <= s.last - 120 ? m.o.filter(function (o) { return o.d > s.last - 120 && o.d <= s.last - 60; }) : null;
+  s.v2 = total(s.two, "v"); s.v1 = s.prev && s.prev.length ? total(s.prev, "v") : 0; s.chg = s.v1 ? (s.v2 / s.two.length) / (s.v1 / s.prev.length) - 1 : 0;
+  s.due = m.r1 < (s.status === "Ordering" ? .15 : s.pay > 4 ? .75 : .3) ? m.o[s.i].v * (.35 + .65 * m.r2) : 0;
+  s.how = s.i < 5 ? "Left after a few orders" : s.size < -.15 && s.pay > 4 ? "Bought less and paid late" : s.size < -.15 || s.prod < -.15 ? "Bought less each time" : s.pay > 4 ? "Paid later and later" : "Stopped without warning";
+  var top = Math.max.apply(null, m.o.slice(0, Math.max(1, s.i - 2)).map(function (o) { return o.p; })), left = Math.max.apply(null, m.o.slice(-3).map(function (o) { return o.p; }));
+  s.dropped = s.i >= 5 ? m.list.slice(left, top) : [];
+  return s;
+});
+ALL.slice().sort(function (a, b) { return b.month - a.month; }).forEach(function (s, i) { s.rank = i + 1; });
+var SALES = total(ALL, "month"), TOP = 30, KEY = Math.round(ALL.length * TOP / 100); // top dealers: the first 30% by average monthly sales
+var BANDS = [["Under 6 months",0,183],["6 to 12 months",183,365],["1 to 3 years",365,1095],["Over 3 years",1095,1e9]];
+var LM = []; for (var q0 = -1; q0 <= 10; q0++) LM.push({name:MN[(q0 + 12) % 12], a:dayOf(2026, q0), b:dayOf(2026, q0 + 1) - 1});
+function pick(L) { return L.filter(function (s) { return !st.area || s.area === st.area; }); }
+function by(k) { return pick(ALL).filter(function (s) { return s.status === k; }); }
+function find(id) { return ALL.filter(function (s) { return s.id === id; })[0]; }
+function hits(s, f) { return !f || (f.k === "month" ? s.lostDay >= LM[f.v].a && s.lostDay <= LM[f.v].b : f.k === "how" ? s.how === f.v : s.age >= BANDS[f.v][1] && s.age < BANDS[f.v][2]); }
+function isF(k, v) { return !!st.f && st.f.k === k && String(st.f.v) === String(v); }
+function open(s) { return !s.ev || (s.ev.contact === null && s.ev.group !== "control"); }
+function follow(s) {
+  if (s.status === "Ordering") return ["Not needed", ""];
+  if (s.ev && s.ev.group === "control") return ["Left alone", "test group"];
+  if (s.ev && s.ev.contact !== null) return [s.ev.kind === "call" ? "Called" : "Visited", when(s.ev.contact)];
+  if (s.status === "Lost") return ["Never contacted", s.ev && s.ev.late < START ? "before follow-up began" : ""];
+  var d = s.ev.late + RULE.contact;
+  return d >= TODAY ? ["Not called yet", "call by " + when(d)] : ["Not called yet", many(TODAY - d, "day") + " overdue"];
+}
+
+/* ---------- figures ---------- */
+function renderStats() {
+  var L = by("Lost"), T = by("Late"), m = total(L, "month"), O = L.filter(function (s) { return s.due; }), w = T.filter(open).length;
+  el("stats").innerHTML = "<div><span>Lost dealers</span><b>" + L.length + "</b><small>of " + pick(ALL).length + ", since December</small></div>" +
+    '<div class="hot"><span>Sales lost every month</span><b>' + tk(m) + "</b><small>" + fx(m / total(pick(ALL), "month") * 100) + "% of what all dealers usually buy</small></div>" +
+    "<div><span>Top " + TOP + "% dealers lost</span><b>" + L.filter(function (s) { return s.rank <= KEY; }).length + "</b><small>of " + pick(ALL).filter(function (s) { return s.rank <= KEY; }).length + " top dealers</small></div>" +
+    "<div><span>Still owed to us</span><b>" + tk(total(O, "due")) + "</b><small>by " + many(O.length, "lost dealer") + "</small></div>" +
+    '<button type="button" data-tab="Late"><span>Late now, can be saved</span><b>' + T.length + "</b><small>" + (w ? w + " not called yet" : "all followed up") + "</small></button>";
+}
+
+/* ---------- main chart: one bar a month, top dealers at the bottom ---------- */
+function renderChart() {
+  var L = by("Lost"), W = 920, H = 358, t = 28, b = 66, w = W / 12;
+  var C = LM.map(function (M, i) {
+    var D = L.filter(function (s) { return hits(s, {k:"month", v:i}); }), B = D.filter(function (s) { return s.rank <= KEY; });
+    return {name:M.name, n:D.length, m:total(D, "month"), bn:B.length, bm:total(B, "month"), age:mean(D, function (s) { return s.age; })};
+  });
+  var mx = Math.max.apply(null, C.map(function (c) { return c.m; }).concat([1])), k = (H - t - b) / mx;
+  el("chart").innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="group" aria-label="Average monthly sales of lost dealers, by the month they were lost">' + C.map(function (c, i) {
+    var x = i * w, mid = x + w / 2, base = H - b, on = isF("month", i), off = st.f && st.f.k === "month" && !on, hb = c.bm * k, ho = (c.m - c.bm) * k, gap = hb && ho ? 2 : 0;
+    function bar(cls, y, h) { return h ? '<rect class="' + cls + '" x="' + (x + 12) + '" width="' + (w - 24) + '" y="' + y + '" height="' + Math.max(1, h) + '" rx="2"/>' : ""; }
+    return '<g class="mon' + (off ? " off" : "") + '" data-f="month:' + i + '" tabindex="0" role="button" aria-pressed="' + on + '" aria-label="' + c.name + ", " + many(c.n, "dealer") + " lost, they used to buy " + tk(c.m) + ' a month"' +
+      tip([c.name + ": " + many(c.n, "dealer") + " lost", "Average monthly sales: " + tk(c.m) + " in total" + (c.n ? ", " + tk(c.m / c.n) + " per dealer" : ""), "With us " + (c.n ? age(c.age) + " on average" : "–"), "Top " + TOP + "%: " + many(c.bn, "dealer") + ", " + tk(c.bm), "Others: " + many(c.n - c.bn, "dealer") + ", " + tk(c.m - c.bm), on ? "Click to show all months" : "Click to list these dealers"]) + ">" +
+      '<rect class="area" x="' + x + '" y="0" width="' + w + '" height="' + H + '"/>' + bar("d k", base - hb, hb) + bar("d", base - hb - ho, ho - gap) +
+      (c.n ? '<text class="v" x="' + mid + '" y="' + (base - hb - ho - 8) + '" text-anchor="middle">' + tk(c.m) + "</text>" : "") +
+      '<text class="v" x="' + mid + '" y="' + (base + 19) + '" text-anchor="middle">' + c.name + '</text><text x="' + mid + '" y="' + (base + 37) + '" text-anchor="middle">' + many(c.n, "dealer") + "</text>" + (c.bn ? '<text class="v" x="' + mid + '" y="' + (base + 55) + '" text-anchor="middle">' + c.bn + " from top</text>" : "") + "</g>";
+  }).join("") + '<line class="base" x1="0" x2="' + W + '" y1="' + (H - b) + '" y2="' + (H - b) + '"/></svg>';
+  function isTop(s) { return s.rank <= KEY; }
+  function rest(s) { return s.rank > KEY; }
+  function row(name, cls, f) {
+    var G = L.filter(f);
+    return '<tr><td><i class="' + cls + '"></i>' + name + '</td><td class="n">' + G.length + " of " + pick(ALL).filter(f).length + '</td><td class="n">' + (G.length ? age(mean(G, function (s) { return s.age; })) : "–") + '</td><td class="n">' + (G.length ? tk(mean(G, function (s) { return s.month; })) : "–") + "</td></tr>";
+  }
+  el("groups").innerHTML = '<thead><tr><th>Dealers</th><th class="n">Gone</th><th class="n">Average time with us</th><th class="n">Average monthly sales per dealer</th></tr></thead><tbody>' + row("Top " + TOP + "%", "k", isTop) + row("Others", "", rest) + "</tbody>";
+  var sel = st.f && st.f.k === "month", e = sel ? C[st.f.v] : C.reduce(function (a, c) { return c.m > a.m ? c : a; });
+  el("chartSay").textContent = !L.length ? "No dealers lost" : (sel ? "" : "Worst month: ") + e.name + ". We lost " + many(e.n, "dealer") + (e.n ? " who used to buy " + tk(e.m) + " a month" + (e.n > 1 ? " in total. " + e.bn + " of them " + (e.bn === 1 ? "was" : "were") + " in our top " + TOP + "%." : ".") : ".");
+}
+function renderSide() {
+  var L = by("Lost"), all = total(L, "month") || 1;
+  function list(id, G) { var mx = Math.max.apply(null, G.map(function (g) { return g.m; }).concat([1])); el(id).innerHTML = G.map(function (g) { return '<li' + (g.m === mx ? ' class="most"' : '') + '><button type="button" data-f="' + g.f + '" aria-pressed="' + isF(g.f.split(":")[0], g.f.split(":")[1]) + '"><span>' + g.t + "</span><span>" + many(g.n, "dealer") + "</span><span>" + tk(g.m) + '</span><u><i style="width:' + g.m / mx * 100 + '%"></i></u></button></li>'; }).join(""); }
+  function row(t, f, k, v) { var X = L.filter(function (s) { return hits(s, {k:k, v:v}); }); return {t:t, f:f, n:X.length, m:total(X, "month")}; }
+  function desc(a, b) { return b.m - a.m; }
+  var H = {}; L.forEach(function (s) { H[s.how] = 1; });
+  list("ages", BANDS.map(function (b, i) { return row(b[0], "age:" + i, "age", i); }));
+  list("hows", Object.keys(H).map(function (h) { return row(h, "how:" + h, "how", h); }).sort(desc));
+}
+
+/* ---------- the ledger ---------- */
+function strip(s) {
+  var W = 208, H = 28, O = s.m.o.filter(function (o) { return o.d >= YEARAGO; }), mx = Math.max.apply(null, O.map(function (o) { return o.v; }).concat([1])), o = "";
+  function x(d) { return (d - YEARAGO) / 364 * (W - 2); }
+  O.forEach(function (q) { var h = 4 + q.v / mx * 20; o += '<rect class="tick" x="' + x(q.d) + '" y="' + (26 - h) + '" width="2" height="' + h + '"/>'; });
+  if (s.status !== "Ordering") o += '<line class="gone" x1="' + (x(Math.max(s.last, YEARAGO)) + 4) + '" x2="' + W + '" y1="25" y2="25"/>';
+  return '<svg width="' + W + '" height="' + H + '" role="img" aria-label="' + many(O.length, "order") + ' in the last 12 months">' + o + "</svg>";
+}
+function warn(s) { return s.pay > 2 ? "Pays " + fx(s.pay) + " days later" : s.size < -.08 ? "Orders " + fx(-s.size * 100) + "% smaller" : s.prod < -.08 ? "Buys fewer products" : "No other signs"; }
+function cols() {
+  var lost = st.tab === "Lost";
+  return [["id","Dealer"],["month","Average monthly sales",1],["age",lost ? "Was with us" : "With us"],["","Orders, last 12 months"],["v2",lost ? "Last 2 months before stopping" : "Last 2 months of orders"],["since","Last order"],lost ? ["how","How they left"] : ["risk","Risk of losing them"],["due","Owed to us",1],["","Follow-up"]];
+}
+function renderLedger() {
+  var C = cols(), base = by(st.tab), L = base.filter(function (s) { return (st.tab !== "Lost" || hits(s, st.f)) && (s.id + " " + s.exec).toLowerCase().indexOf(st.q) >= 0; })
+    .sort(function (a, b) { var x = a[st.sort], y = b[st.sort]; return st.dir * (typeof x === "number" ? x - y : x.localeCompare(y)) || b.month - a.month; });
+  el("tabs").innerHTML = ["Lost","Late","Ordering"].map(function (k) { return '<button type="button" data-tab="' + k + '" aria-pressed="' + (st.tab === k) + '">' + (k === "Ordering" ? "Still ordering" : k) + " " + by(k).length + "</button>"; }).join("");
+  var f = st.f; el("clear").hidden = !f || st.tab !== "Lost";
+  if (f) el("clear").textContent = "Clear filter: " + (f.k === "month" ? "lost in " + LM[f.v].name : f.k === "age" ? BANDS[f.v][0].toLowerCase() : f.v.toLowerCase());
+  el("mh").innerHTML = "<tr>" + C.map(function (c) { var on = c[0] && st.sort === c[0]; return "<th" + (c[2] ? ' class="n"' : "") + (on ? ' aria-sort="' + (st.dir > 0 ? "ascending" : "descending") + '"' : "") + ">" + (c[0] ? '<button type="button" data-s="' + c[0] + '">' + c[1] + (on ? st.dir > 0 ? " ↑" : " ↓" : "") + "</button>" : c[1]) + "</th>"; }).join("") + "</tr>";
+  el("mb").innerHTML = (st.more ? L : L.slice(0, 12)).map(function (s) {
+    var w = follow(s);
+    return '<tr data-open="' + s.id + '"><td><button type="button" class="id" data-open="' + s.id + '">' + s.id + "</button><small>" + s.exec + '</small></td><td class="n">' + tk(s.month) + "<small>No. " + s.rank + ", " + fx(s.month / SALES * 100, 1) + "% of sales</small></td><td>" + age(s.age) + "<small>since " + MN[new Date(DAY0 + s.m.start * 864e5).getUTCMonth()] + " " + new Date(DAY0 + s.m.start * 864e5).getUTCFullYear() + '</small></td><td class="strip">' + strip(s) + "</td><td>" + many(s.two.length, "order") + ", " + tk(s.v2) + "<small>" + (s.v1 ? "order size " + pct(s.chg) + " vs 2 months before" : "too new to compare") + "</small></td><td>" + when(s.last) + "<small>" + many(s.since, "day") + " ago, usual gap " + fx(s.u) + "</small></td><td>" +
+      (st.tab === "Lost" ? s.how + "<small>lost on " + when(s.lostDay) + "</small>" : fx(s.risk) + "%<small>" + warn(s) + "</small>") + '</td><td class="n">' + (s.due ? tk(s.due) : "–") + "</td><td>" + (s.status === "Late" && open(s) ? '<button type="button" class="ctl s" data-log="' + s.id + '">Mark as called</button><small>' + w[1] + "</small>" : w[0] + "<small>" + w[1] + "</small>") + "</td></tr>";
+  }).join("") || '<tr><td colspan="9" class="none">No dealer matches</td></tr>';
+  el("more").hidden = L.length <= 12; el("more").textContent = st.more ? "Show the first 12" : "Show all " + L.length;
+}
+
+/* ---------- cohorts, areas, calling, signs ---------- */
+function renderCohort() {
+  var e = COH.filter(function (c) { return c.v.length >= 6; }).slice(-1)[0];
+  el("cohSay").textContent = "Share of new dealers still ordering. For example, " + e.n + " dealers joined in " + e.name + " and " + fx(e.v[5] / e.n * 100) + "% were still ordering 6 months later.";
+  var h = ""; for (var k = 1; k <= 11; k++) h += '<th scope="col">' + k + "</th>";
+  el("cohort").innerHTML = '<thead><tr><th class="l" scope="col">First order</th><th scope="col">Dealers</th>' + h + "</tr></thead><tbody>" + COH.map(function (c) {
+    var r = ""; for (var k = 0; k < 11; k++) { var p = c.v[k] / c.n * 100; r += k < c.v.length ? '<td class="c c' + (p >= 95 ? 0 : p >= 90 ? 1 : p >= 80 ? 2 : p >= 70 ? 3 : 4) + '"' + tip([c.name + ", month " + (k + 1), c.v[k] + " of " + c.n + " still ordering"]) + ">" + fx(p) + "%</td>" : "<td></td>"; }
+    return '<tr><th class="l" scope="row">' + c.name + "</th><td>" + c.n + "</td>" + r + "</tr>";
+  }).join("") + "</tbody>";
+}
+function renderMore() {
+  var M = MONTHS.slice(3);
+  function line(n, D) { return "<tr><td>" + n + "</td>" + M.map(function (m) { return '<td class="n">' + fx(churn(D, m).rate, 1) + "</td>"; }).join("") + "</tr>"; }
+  el("areas").innerHTML = '<thead><tr><th>Area</th>' + M.map(function (m) { return '<th class="n">' + m.name + "</th>"; }).join("") + "</tr></thead><tbody>" + AREAS.map(function (a) { return line(a, DEALERS.filter(function (m) { return m.area === a; })); }).join("") + line("All areas", DEALERS) + "</tbody>";
+  var G = {follow:[0,0], control:[0,0]};
+  ALL.forEach(function (s) { s.m.ev.forEach(function (e) { if (!G[e.group] || e.late + RULE.back > TODAY) return; G[e.group][1]++; if (s.m.o.some(function (o) { return o.d >= e.late && o.d <= e.late + RULE.back; })) G[e.group][0]++; }); });
+  function r(n, g) { return "<tr><td>" + n + '</td><td class="n">' + g[0] + " of " + g[1] + '</td><td class="n">' + fx(g[0] / g[1] * 100) + "%</td></tr>"; }
+  el("help").innerHTML = '<thead><tr><th>Late dealers since August</th><th class="n">Ordered again</th><th class="n">Share</th></tr></thead><tbody>' + r("Put on the call list", G.follow) + r("Left alone (test group)", G.control) + "</tbody>";
+  var gone = [], keep = ALL.filter(function (s) { return s.status === "Ordering" && s.i >= 5; });
+  ALL.forEach(function (s) { s.m.lost.forEach(function (l) { if (l.i >= 5) gone.push(stand(s.m, s.m.o[l.i].d)); }); });
+  function g(n, k, f) { return "<tr><td>" + n + '</td><td class="n">' + f(mean(gone, function (s) { return s[k]; })) + '</td><td class="n">' + f(mean(keep, function (s) { return s[k]; })) + "</td></tr>"; }
+  function d(v) { return (v >= 0 ? "+" : "−") + fx(Math.abs(v), 1) + " days"; }
+  el("signs").innerHTML = '<thead><tr><th>Last 3 orders</th><th class="n">Lost</th><th class="n">Still ordering</th></tr></thead><tbody>' + g("Order size", "size", pct) + g("Products bought", "prod", pct) + g("Time to pay", "pay", d) + "</tbody>";
+}
+
+/* ---------- one dealer's story ---------- */
+function orderChart(s) {
+  var W = 496, H = 176, t = 24, b = 24, a = Math.max(YEARAGO, s.m.o[0].d - 12), O = s.m.o.filter(function (o) { return o.d >= a; }), mx = Math.max.apply(null, O.map(function (o) { return o.v; }).concat([1])), z = Math.max(TODAY, s.next) + 4, o = "";
+  function x(d) { return (d - a) / (z - a) * (W - 8) + 4; }
+  if (s.status !== "Ordering") o += '<line class="gone" x1="' + x(Math.max(s.last, a)) + '" x2="' + x(TODAY) + '" y1="' + (H - b) + '" y2="' + (H - b) + '"/>';
+  for (var k = -1; k <= 10; k++) { var d = dayOf(2026, k); if (d >= a) o += '<text x="' + x(d) + '" y="' + (H - 6) + '">' + MN[(k + 12) % 12] + "</text>"; }
+  O.forEach(function (q) { var h = Math.max(4, q.v / mx * (H - t - b)); o += '<rect class="order" x="' + (x(q.d) - 3) + '" y="' + (H - b - h) + '" width="6" height="' + h + '" rx="1"/><rect class="hit" x="' + (x(q.d) - 8) + '" y="' + t + '" width="16" height="' + (H - t - b) + '"' + tip([when(q.d, 1), "Order of " + tk(q.v), many(q.p, "product"), "Paid " + many(q.pay, "day") + " late"]) + "/>"; });
+  var e = x(s.next), r = e > W - 160;
+  if (s.next >= a) o += '<line class="exp" x1="' + e + '" x2="' + e + '" y1="' + t + '" y2="' + (H - b) + '"/><text x="' + (r ? e + 4 : e - 4) + '" y="14" text-anchor="' + (r ? "end" : "start") + '">Next order expected ' + when(s.next) + "</text>";
+  return '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Orders of ' + s.id + ', last 12 months"><line class="grid" x1="0" x2="' + W + '" y1="' + (H - b) + '" y2="' + (H - b) + '"/>' + o + "</svg>";
+}
+function openDealer(id) {
+  var s = find(id), w = follow(s), lost = s.status === "Lost", P = s.prev;
+  function f(k, v, n) { return "<div><dt>" + k + "</dt><dd>" + v + (n ? "<small>" + n + "</small>" : "") + "</dd></div>"; }
+  function cmp(n, k) { return "<tr><td>" + n + '</td><td class="n">' + (P ? k(P) : "–") + '</td><td class="n">' + k(s.two) + "</td></tr>"; }
+  function avg(L, k) { return L.length ? fx(mean(L, function (o) { return o[k]; })) : "–"; }
+  el("card").innerHTML = '<div class="dh"><div><h2 id="dn">' + s.id + '</h2><p class="sub">Sales executive ' + s.exec + '</p></div><button type="button" class="ctl" data-close>Close</button></div><p class="story">' +
+    (lost ? "Lost on " + when(s.lostDay, 1) + " after " + age(s.age) + " with us. " : s.status === "Late" ? "Late: no order for " + s.since + " days. Counts as lost on " + when(s.lostDay) + ". " : "Ordering as usual. ") + (s.rank <= KEY ? "One of our top " + TOP + "% dealers, buying " : "Bought on average ") + tk(s.month) + " a month." + (lost ? " " + s.how + "." : "") + "</p>" +
+    '<dl class="facts">' + f("Importance", "No. " + s.rank, "of " + ALL.length + " dealers") + f("Share of all sales", fx(s.month / SALES * 100, 1) + "%", tk(s.month) + " a month") + f("Bought since June 2025", tk(total(s.m.o, "v")), many(s.m.o.length, "order")) + f(lost ? "Was with us" : "With us", age(s.age), "since " + when(s.m.start, 1)) + f("Last order", when(s.last), many(s.since, "day") + " ago, usual gap " + fx(s.u)) + f("Owed to us", s.due ? tk(s.due) : "Nothing", "") + "</dl>" +
+    "<section><h3>Orders in the last 12 months</h3>" + orderChart(s) + "</section>" +
+    "<section><h3>" + (lost ? "Last 2 months before stopping" : "Last 2 months of orders") + '</h3><table class="mini"><thead><tr><th></th><th class="n">2 months before</th><th class="n">Last 2 months</th></tr></thead><tbody>' + cmp("Orders", function (L) { return L.length; }) + cmp("Bought", function (L) { return L.length ? tk(total(L, "v")) : "–"; }) + cmp("Average order", function (L) { return L.length ? tk(mean(L, function (o) { return o.v; })) : "–"; }) + cmp("Products per order", function (L) { return avg(L, "p"); }) + cmp("Days late paying", function (L) { return avg(L, "pay"); }) + '</tbody></table><table class="mini"><thead><tr><th>Order date</th><th class="n">Value</th><th class="n">Products</th><th class="n">Paid late by</th></tr></thead><tbody>' + s.two.slice().reverse().map(function (o) { return "<tr><td>" + when(o.d, 1) + '</td><td class="n">' + tk(o.v) + '</td><td class="n">' + o.p + '</td><td class="n">' + many(o.pay, "day") + "</td></tr>"; }).join("") + "</tbody></table></section>" +
+    (s.dropped.length ? '<section><h3>Products they stopped buying</h3><ul class="prod">' + s.dropped.map(function (p) { return "<li>" + p + "</li>"; }).join("") + "</ul></section>" : "") +
+    '<section><h3>Follow-up</h3><div class="act"><p class="sub">' + w[0] + (w[1] ? ", " + w[1] : "") + "</p>" + (s.status !== "Ordering" && open(s) ? '<button type="button" class="ctl main" data-log="' + s.id + '">Mark as called</button>' : "") + "</div></section>";
+  var d = el("dlg"); d.appendChild(el("tip")); if (!d.open) d.showModal(); d.scrollTop = 0;
+}
+el("dlg").addEventListener("close", function () { el("tip").style.display = "none"; document.body.appendChild(el("tip")); });
+
+/* ---------- wiring ---------- */
+function render() { renderStats(); renderChart(); renderSide(); renderLedger(); }
+function setTab(t) { st.tab = t; st.more = false; st.sort = "month"; st.dir = -1; }
+document.addEventListener("click", function (e) {
+  var d = el("dlg"), b = e.target.closest("[data-log],[data-open],[data-f],[data-tab],[data-s],[data-close]");
+  if (e.target === d || (b && b.hasAttribute("data-close"))) { d.close(); return; }
+  if (!b) return; el("tip").style.display = "none";
+  var a = ["log","open","f","tab","s"].filter(function (k) { return b.hasAttribute("data-" + k); })[0], v = b.getAttribute("data-" + a), box = b.closest("[id]").id;
+  if (a === "open") { openDealer(v); return; }
+  if (a === "log") { var s = find(v); if (!s.ev) { s.ev = {late:s.lateDay, group:"follow", contact:null}; s.m.ev.push(s.ev); } s.ev.contact = TODAY; s.ev.kind = "call"; if (d.open) d.close(); }
+  if (a === "f") { var i = v.indexOf(":"), k = v.slice(0, i), x = v.slice(i + 1); st.f = isF(k, x) ? null : {k:k, v:k === "how" ? x : +x}; if (st.tab !== "Lost") setTab("Lost"); st.more = false; }
+  if (a === "tab") setTab(v);
+  if (a === "s") { if (st.sort === v) st.dir *= -1; else { st.sort = v; st.dir = v === "id" || v === "how" ? 1 : -1; } }
+  render(); if (a === "tab" && box === "stats") el("ledger").scrollIntoView({block:"start"});
+  var n = Array.prototype.filter.call(document.querySelectorAll("[data-" + a + "]"), function (q) { return q.getAttribute("data-" + a) === v; }); n = n[box === "stats" && a === "tab" ? 1 : 0] || el("tabs").querySelector('[aria-pressed="true"]'); n.focus({preventScroll:true});
+});
+document.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target.matches("g[data-f]")) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", {bubbles:true})); } });
+el("clear").addEventListener("click", function () { st.f = null; render(); el("q").focus({preventScroll:true}); });
+el("area").addEventListener("change", function () { st.area = this.value; st.more = false; render(); });
+el("q").addEventListener("input", function () { st.q = this.value.trim().toLowerCase(); renderLedger(); });
+el("more").addEventListener("click", function () { st.more = !st.more; renderLedger(); });
+el("mtest").textContent = "Tested on August and September: when it gave 40% or more, the dealer was lost " + fx(MODEL.hit) + "% of the time, against " + fx(MODEL.base) + "% for all dealers. It caught " + fx(MODEL.found) + "% of the losses.";
+renderCohort(); renderMore();
+function isDark() { var t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
+function themeLabel() { el("theme").textContent = isDark() ? "Light mode" : "Dark mode"; }
+el("theme").addEventListener("click", function () { document.documentElement.dataset.theme = isDark() ? "light" : "dark"; themeLabel(); });
+themeLabel();
+
+function place(x, y) { var t = el("tip"); t.style.left = Math.max(8, Math.min(x + 14, innerWidth - t.offsetWidth - 8)) + "px"; t.style.top = (y + 16 + t.offsetHeight > innerHeight ? y - t.offsetHeight - 10 : y + 16) + "px"; }
+function show(e, x, y) {
+  var b = e.target.closest && e.target.closest("[data-tip]"), t = el("tip");
+  if (!b) { t.style.display = "none"; return; }
+  t.replaceChildren.apply(t, b.getAttribute("data-tip").split("|").map(function (s) { var d = document.createElement("div"); d.textContent = s; return d; }));
+  t.style.display = "block"; place(x, y);
+}
+document.addEventListener("mouseover", function (e) { show(e, e.clientX, e.clientY); });
+document.addEventListener("mousemove", function (e) { if (el("tip").style.display === "block") place(e.clientX, e.clientY); });
+document.addEventListener("focusin", function (e) { if (!e.target.matches(":focus-visible")) return; var r = e.target.getBoundingClientRect(); show(e, r.left, r.bottom - 10); });
+document.addEventListener("focusout", function () { el("tip").style.display = "none"; });
+render();
+</script>
+<a href="../#work" style="position:fixed;left:16px;bottom:16px;z-index:9999;background:#ffcf24;color:#17181a;font:600 14px/1 system-ui,sans-serif;padding:13px 16px;border-radius:4px;text-decoration:none;box-shadow:0 1px 4px rgba(0,0,0,.3)">Back to portfolio</a>
+</body>
+</html>
