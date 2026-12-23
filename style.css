@@ -2,7 +2,7 @@
 :root{--sign:#ffcf24;--on-sign:#17181a;--bg:#fff;--ink:#17181a;--soft:#565a60;--line:#d9dce0;--panel:#f1f2f4;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#17181a;--ink:#f1f2f3;--soft:#a9adb4;--line:#36393e;--panel:#212327}}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth;scroll-padding-top:5.5rem;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 Archivo,system-ui,sans-serif}
 h1,h2,h3,p,ul,dl,dd{margin:0}
 h1,h2{font-stretch:118%;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
@@ -15,8 +15,9 @@ img{display:block;width:100%;height:auto}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip{position:absolute;left:-999px;background:var(--on-sign);color:#fff;padding:.75rem 1rem;z-index:2}
 .skip:focus{left:1rem;top:1rem}
+.top{position:sticky;top:0;z-index:1;background:var(--sign);color:var(--on-sign)}
 .hero{background:var(--sign);color:var(--on-sign)}
-.bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 2rem;padding-block:1.25rem}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 2rem;padding-block:.75rem}
 .name{font-weight:700;text-decoration:none;padding-block:.5rem}
 nav{display:flex;flex-wrap:wrap;gap:0 1.5rem}
 nav a{text-decoration:none;padding-block:.5rem}
@@ -49,8 +50,7 @@ h1{font-size:clamp(2.35rem,5.6vw,4.5rem);line-height:1.03}
 .note{margin-block:3.5rem 2.5rem;padding-top:1.25rem;border-top:1px solid var(--line);max-width:none;color:var(--soft)}
 .slides .demo-text{margin-top:1.1rem}
 .slides .demo-text p{margin-top:.3rem}
-section[id]{scroll-margin-top:1rem}
-#experience,#education,#posts,#skills{padding-top:6rem}
+#experience,#education,#posts,#skills{padding-top:6rem;scroll-margin-top:-5rem}
 .split{display:grid;grid-template-columns:1fr 2fr;gap:1.5rem 2.5rem}
 h2{font-size:clamp(1.75rem,3vw,2.25rem);line-height:1.15}
 .job+.job{margin-top:1.75rem;padding-top:1.75rem;border-top:1px solid var(--line)}
@@ -82,6 +82,11 @@ h2{font-size:clamp(1.75rem,3vw,2.25rem);line-height:1.15}
 .links a{padding-block:.5rem}
 .place{margin-top:2.5rem}
 @media (max-width:760px){
+html{scroll-padding-top:7.25rem}
+.bar{gap:0;padding-block:.4rem .25rem}
+.name{padding-block:.4rem}
+nav{gap:0;width:100%;justify-content:space-between}
+nav a{padding-block:.5rem}
 .wrap{width:calc(100% - 2.5rem)}
 .intro,.split,.lead .demo-text{grid-template-columns:1fr}
 .intro{padding-block:2.5rem;gap:1.5rem}
@@ -89,7 +94,7 @@ h2{font-size:clamp(1.75rem,3vw,2.25rem);line-height:1.15}
 .lead h3,.lead .q,.lead p:nth-of-type(2),.lead .open{grid-column:1;grid-row:auto}
 .lead h3{font-size:1.25rem}
 .lead .demo-text{margin-top:1.1rem}
-#experience,#education,#posts,#skills{padding-top:4.5rem}
+#experience,#education,#posts,#skills{padding-top:4.5rem;scroll-margin-top:-3.25rem}
 }
 @media (max-width:620px){
 .slides{--show:1}
@@ -103,9 +108,7 @@ h2{font-size:clamp(1.75rem,3vw,2.25rem);line-height:1.15}
 .skills>div{padding:1.25rem}
 .skills dd{margin-top:.4rem}
 #experience,#education,#posts,#skills{padding-top:4rem}
-.bar{padding-block:.75rem .5rem}
-.name,nav a,.links a{padding-block:.6rem}
-nav{gap:0;width:100%;justify-content:space-between}
+.links a{padding-block:.6rem}
 .intro{padding-block:1.75rem 2.25rem}
 .btn{flex:1 1 auto;justify-content:center;text-align:center;padding-inline:1rem}
 .shot{aspect-ratio:16/10}
@@ -121,4 +124,4 @@ nav{gap:0;width:100%;justify-content:space-between}
 }
 @media (max-width:370px){nav{font-size:.9rem}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.slides.on.move li,.cv{transition:none}.cv:hover .arrow,.cv:focus-visible .arrow{animation:none}}
-@media print{.hero,.contact,.work{background:none}}
+@media print{.top{position:static}.hero,.contact,.work{background:none}}
