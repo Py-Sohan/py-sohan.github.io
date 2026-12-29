@@ -1,0 +1,1931 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatsApp Automation (demo)</title>
+<meta name="description" content="Scheduled WhatsApp messages for a factory: contacts by department, templates with placeholders, schedules, a delivery dashboard and a send log. Runs on sample data.">
+<style>
+:root {
+  color-scheme: light;
+  --plane: #f6f6f4;
+  --surface: #ffffff;
+  --sunken: #f1f1ee;
+  --ink: #191919;
+  --ink-2: #666666;
+  --line: rgba(11, 11, 11, 0.10);
+  --line-strong: rgba(11, 11, 11, 0.18);
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --accent: #0b6b53;
+  --accent-hover: #095643;
+  --accent-wash: #e4f2ed;
+  --on-accent: #ffffff;
+  --series-1: #257de0;
+  --series-3: #00b894;
+  --good: #0aac23;
+  --good-text: #006c10;
+  --critical: #dc3c3d;
+  --critical-text: #b42324;
+  --critical-wash: #fdeeee;
+  --warning: #fbb315;
+  --hover-wash: rgba(11, 11, 11, 0.045);
+  --bubble: #d9fdd3;
+  --chat: #efeae2;
+  --shadow: 0 1px 2px rgba(11, 11, 11, 0.05);
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --plane: #0b0b0b;
+    --surface: #191919;
+    --sunken: #222222;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --line: rgba(255, 255, 255, 0.10);
+    --line-strong: rgba(255, 255, 255, 0.20);
+    --grid: #303030;
+    --axis: #474747;
+    --accent: #1f9d7c;
+    --accent-hover: #27b08c;
+    --accent-wash: #12342b;
+    --on-accent: #ffffff;
+    --series-1: #338ced;
+    --series-3: #00a888;
+    --good-text: #53c556;
+    --critical-text: #f08a8a;
+    --critical-wash: #3a1b1b;
+    --hover-wash: rgba(255, 255, 255, 0.06);
+    --bubble: #005c4b;
+    --chat: #0b141a;
+    --shadow: none;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  display: flex;
+  background: var(--plane);
+  color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+h1 { font-size: 22px; line-height: 1.2; margin: 0; font-weight: 650; }
+h2 { font-size: 15px; margin: 0; font-weight: 600; }
+p { margin: 0; }
+.muted { color: var(--ink-2); }
+.small { font-size: 12.5px; }
+.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+
+/* ---------- shell ---------- */
+.side {
+  width: 220px; flex: none; height: 100vh; position: sticky; top: 0;
+  display: flex; flex-direction: column;
+  background: var(--surface); border-right: 1px solid var(--line); padding: 18px 12px;
+}
+.brand { display: flex; gap: 10px; align-items: center; padding: 0 8px 18px; color: var(--accent); }
+.brand strong { display: block; color: var(--ink); font-size: 15px; }
+.brand span { color: var(--ink-2); font-size: 12px; }
+.side nav { display: flex; flex-direction: column; gap: 2px; }
+.side nav a {
+  padding: 8px 10px; border-radius: 8px; color: var(--ink-2); text-decoration: none; font-weight: 500;
+}
+.side nav a:hover { background: var(--hover-wash); color: var(--ink); }
+.side nav a.active { background: var(--accent-wash); color: var(--accent); font-weight: 600; }
+.demo-note {
+  margin-top: auto; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--sunken); font-size: 12.5px;
+}
+.demo-note p { color: var(--ink-2); margin: 4px 0 10px; }
+main { flex: 1; min-width: 0; height: 100vh; overflow-y: auto; }
+#page { max-width: 1280px; margin: 0 auto; padding: 26px 28px 60px; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.page-head p { color: var(--ink-2); margin-top: 4px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.spacer { flex: 1; }
+
+/* ---------- controls ---------- */
+.btn {
+  font: inherit; font-weight: 550; cursor: pointer; white-space: nowrap;
+  padding: 7px 13px; border-radius: 8px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+}
+.btn:hover { background: var(--sunken); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn.danger { color: var(--critical-text); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); padding: 5px 8px; }
+.btn.ghost:hover { background: var(--hover-wash); color: var(--ink); }
+.btn.small { padding: 4px 9px; font-size: 12.5px; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
+
+.input, select.input, textarea.input {
+  font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: 8px; padding: 7px 10px; width: 100%;
+}
+textarea.input { resize: vertical; line-height: 1.5; }
+.field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+.field > label, .label { font-weight: 550; font-size: 13px; }
+.field .hint { color: var(--ink-2); font-size: 12.5px; }
+.check { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.filters .input { width: auto; }
+
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { font: inherit; border: 0; background: transparent; color: var(--ink-2); padding: 7px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent-wash); color: var(--accent); font-weight: 600; }
+
+.switch { position: relative; width: 34px; height: 20px; flex: none; display: inline-block; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 20px; background: var(--axis); transition: background 0.15s; }
+.switch span::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; transition: transform 0.15s;
+}
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(14px); }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px;
+  padding: 2px 9px; border-radius: 20px; background: var(--sunken); color: var(--ink); white-space: nowrap;
+}
+button.chip { font-family: inherit; border: 1px solid var(--line-strong); cursor: pointer; background: var(--surface); padding: 4px 10px; }
+button.chip:hover { background: var(--accent-wash); border-color: var(--accent); }
+button.chip.on { background: var(--accent-wash); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.token { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+
+.status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.status i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.status.read i { background: var(--series-1); }
+.status.delivered i { background: var(--series-3); }
+.status.failed { color: var(--critical-text); font-weight: 550; }
+.status.failed i { background: var(--critical); border-radius: 2px; transform: rotate(45deg); }
+
+/* ---------- surfaces ---------- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 16px 0; }
+.card-head p { color: var(--ink-2); font-size: 12.5px; margin-top: 2px; }
+.card-body { padding: 12px 16px 16px; }
+.grid { display: grid; gap: 14px; margin-bottom: 14px; }
+.g-2 { grid-template-columns: 1fr 1fr; }
+.g-21 { grid-template-columns: 2fr 1fr; }
+@media (max-width: 1000px) { .g-2, .g-21 { grid-template-columns: 1fr; } }
+
+table.t { width: 100%; border-collapse: collapse; }
+table.t th {
+  text-align: left; font-weight: 550; font-size: 12.5px; color: var(--ink-2);
+  padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+table.t td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.t tr:last-child td { border-bottom: 0; }
+table.t tbody tr:hover { background: var(--hover-wash); }
+table.t th.num { text-align: right; }
+.table-wrap { overflow-x: auto; }
+.sub { display: block; color: var(--ink-2); font-size: 12.5px; }
+.empty { padding: 36px 16px; text-align: center; color: var(--ink-2); }
+.off td { color: var(--ink-2); }
+
+/* ---------- dashboard ---------- */
+.kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 14px; }
+@media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+.kpi { padding: 14px 16px; }
+.kpi .k-label { color: var(--ink-2); font-size: 13px; }
+.kpi .k-value { font-size: 28px; font-weight: 650; line-height: 1.2; margin: 4px 0 2px; }
+.kpi .k-foot { font-size: 12.5px; color: var(--ink-2); }
+.delta.good { color: var(--good-text); font-weight: 600; }
+.delta.bad { color: var(--critical-text); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; }
+.chart svg { display: block; width: 100%; }
+.chart text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.bar-cell { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.bar-cell .track { flex: 1; height: 10px; }
+.bar-cell .fill { height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.bar-cell b { font-weight: 550; font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+.flag { display: inline-flex; align-items: center; gap: 4px; color: var(--critical-text); font-size: 12px; font-weight: 600; margin-right: 8px; }
+.tip {
+  position: fixed; z-index: 60; pointer-events: none; min-width: 150px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong);
+  border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+}
+.tip .tip-title { color: var(--ink-2); margin-bottom: 4px; }
+.tip .tip-row { display: flex; align-items: center; gap: 8px; }
+.tip .tip-row i { width: 10px; height: 3px; border-radius: 2px; flex: none; }
+.tip .tip-row b { font-variant-numeric: tabular-nums; }
+.tip .tip-row span { color: var(--ink-2); }
+
+/* ---------- contacts ---------- */
+.split { display: grid; grid-template-columns: 230px 1fr; gap: 14px; align-items: start; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+.dept-list { padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.dept-list button {
+  font: inherit; text-align: left; border: 0; background: transparent; color: var(--ink);
+  padding: 7px 10px; border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px;
+}
+.dept-list button:hover { background: var(--hover-wash); }
+.dept-list button.on { background: var(--accent-wash); color: var(--accent); font-weight: 600; }
+.dept-list button span { color: var(--ink-2); font-variant-numeric: tabular-nums; font-weight: 400; }
+.dept-list hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
+.toolbar { display: flex; gap: 8px; align-items: center; padding: 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.toolbar .input { max-width: 260px; }
+
+/* ---------- templates ---------- */
+.studio { display: grid; grid-template-columns: 240px minmax(0, 1fr) 330px; gap: 14px; align-items: start; }
+@media (max-width: 1150px) { .studio { grid-template-columns: 220px minmax(0, 1fr); } .studio .preview-col { grid-column: 1 / -1; } }
+.tpl-list { padding: 8px; }
+.tpl-list .group { font-size: 12px; color: var(--ink-2); padding: 10px 10px 4px; }
+.tpl-list button.item {
+  font: inherit; display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink);
+  padding: 7px 10px; border-radius: 8px; cursor: pointer;
+}
+.tpl-list button.item:hover { background: var(--hover-wash); }
+.tpl-list button.item.on { background: var(--accent-wash); color: var(--accent); font-weight: 600; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.phone { background: var(--chat); border-radius: var(--radius); padding: 16px 12px 20px; min-height: 180px; }
+.bubble {
+  background: var(--bubble); border-radius: 8px 0 8px 8px; padding: 8px 10px 6px; margin-left: 24px;
+  white-space: pre-wrap; word-break: break-word; font-size: 14px; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
+}
+.bubble .meta { display: block; text-align: right; font-size: 11px; opacity: 0.6; margin-top: 2px; }
+.warn { background: var(--critical-wash); color: var(--critical-text); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-top: 10px; }
+
+/* ---------- modal / toast ---------- */
+.overlay {
+  position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.42);
+  display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; overflow-y: auto;
+}
+.modal { background: var(--surface); border-radius: 12px; width: 100%; max-width: 520px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+.modal.wide { max-width: 760px; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 0; }
+.modal-body { padding: 16px 20px; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0 20px 18px; }
+.form-error { color: var(--critical-text); font-size: 13px; margin: 0 20px 12px; }
+.cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.val-grid { display: grid; grid-template-columns: 150px 1fr; gap: 8px 10px; align-items: center; }
+#toasts { position: fixed; right: 20px; bottom: 20px; z-index: 70; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  background: var(--ink); color: var(--surface); padding: 10px 14px; border-radius: 8px;
+  max-width: 380px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+.toast.error { background: var(--critical); color: #fff; }
+
+/* ---------- portfolio build: back link and small screens ---------- */
+.back {
+  margin-top: auto; display: block; text-align: center; text-decoration: none;
+  background: #ffcf24; color: #17181a; font-weight: 600; padding: 11px 12px; border-radius: 4px;
+}
+.back:hover { background: #f5c100; }
+.back + .demo-note { margin-top: 10px; }
+@media (max-width: 760px) {
+  html, body { height: auto; }
+  body { flex-direction: column; }
+  .side {
+    width: auto; height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px;
+    border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 12px;
+  }
+  .brand { padding: 0 8px 0 0; }
+  .side nav { flex-direction: row; flex-wrap: wrap; flex: 1 1 100%; }
+  .back { margin-top: 0; padding: 8px 12px; }
+  .back + .demo-note { margin-top: 0; }
+  .demo-note { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 10px; }
+  .demo-note p { margin: 0; flex: 1 1 200px; }
+  main { height: auto; overflow: visible; }
+  #page { padding: 18px 14px 48px; }
+  .kpis, .studio, .cols-2 { grid-template-columns: 1fr; }
+  .val-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+  <aside class="side">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg>
+      <div>
+        <strong>WA Automation</strong>
+        <span>Factory messaging</span>
+      </div>
+    </div>
+    <nav aria-label="Pages">
+      <a href="#dashboard" data-page="dashboard">Dashboard</a>
+      <a href="#contacts" data-page="contacts">Contacts</a>
+      <a href="#templates" data-page="templates">Templates</a>
+      <a href="#schedules" data-page="schedules">Schedules</a>
+      <a href="#logs" data-page="logs">Send log</a>
+    </nav>
+    <a class="back" href="../#work">Back to portfolio</a>
+    <div class="demo-note">
+      <strong>Demo mode</strong>
+      <p>All contacts and results are sample data. Sends are simulated, so nothing reaches WhatsApp.</p>
+      <button class="btn small" id="reset-demo" type="button">Reset demo data</button>
+    </div>
+  </aside>
+  <main><div id="page"></div></main>
+  <div id="toasts" aria-live="polite"></div>
+<script>
+// Shared helpers for every page of the demo.
+const $ = (sel, root = document) => root.querySelector(sel);
+
+/** h('div', {class: 'x', onclick: fn}, child, ...) -> element. Text children are never parsed as HTML. */
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const kid of kids.flat(Infinity)) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k in el) el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  return el;
+}
+
+/** Replace el's children; arrays are flattened and null/false skipped (unlike replaceChildren). */
+function fill(el, ...kids) {
+  el.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false)
+    .map(k => (k.nodeType ? k : document.createTextNode(String(k)))));
+  return el;
+}
+
+function toast(msg, kind) {
+  const el = h('div', {class: 'toast ' + (kind || '')}, msg);
+  $('#toasts').append(el);
+  setTimeout(() => el.remove(), kind === 'error' ? 6000 : 3500);
+}
+
+/** Run an action; show its error as a toast instead of failing silently. */
+async function act(fn) {
+  try { return await fn(); } catch (e) { toast(e.message, 'error'); }
+}
+
+function modal({title, body, actions = [], wide = false}) {
+  const error = h('p', {class: 'form-error', hidden: true});
+  const overlay = h('div', {class: 'overlay'},
+    h('div', {class: 'modal' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true'},
+      h('div', {class: 'modal-head'}, h('h2', null, title),
+        h('button', {class: 'btn ghost', type: 'button', onclick: () => close(), 'aria-label': 'Close'}, '✕')),
+      h('div', {class: 'modal-body'}, body),
+      error,
+      h('div', {class: 'modal-foot'}, actions)));
+  const onKey = e => { if (e.key === 'Escape' && overlay === document.body.lastElementChild) close(); };
+  function close() { overlay.remove(); document.removeEventListener('keydown', onKey); }
+  overlay.addEventListener('mousedown', e => { if (e.target === overlay) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.append(overlay);
+  const first = overlay.querySelector('input, select, textarea');
+  if (first) first.focus();
+  return {close, fail(msg) { error.textContent = msg; error.hidden = false; }};
+}
+
+/** fields: [{name, label, type: text|select|checkbox|textarea, value, options: [[value, label]], hint, placeholder}] */
+function formModal({title, fields, submit = 'Save', onSubmit}) {
+  const inputs = {};
+  const body = h('form', null, fields.map(f => {
+    let input;
+    if (f.type === 'select') {
+      input = h('select', {class: 'input'}, f.options.map(([v, l]) => h('option', {value: v}, l)));
+      input.value = f.value == null ? '' : f.value;
+    } else if (f.type === 'checkbox') {
+      input = h('input', {type: 'checkbox', checked: !!f.value});
+      inputs[f.name] = input;
+      return h('div', {class: 'field'}, h('label', {class: 'check'}, input, f.label));
+    } else if (f.type === 'textarea') {
+      input = h('textarea', {class: 'input', rows: 3, value: f.value || ''});
+    } else {
+      input = h('input', {class: 'input', type: 'text', value: f.value == null ? '' : f.value, placeholder: f.placeholder || ''});
+    }
+    inputs[f.name] = input;
+    return h('div', {class: 'field'}, h('label', null, f.label), input, f.hint && h('span', {class: 'hint'}, f.hint));
+  }));
+  const save = async () => {
+    const values = {};
+    for (const f of fields) values[f.name] = f.type === 'checkbox' ? inputs[f.name].checked : inputs[f.name].value;
+    try { await onSubmit(values); m.close(); } catch (e) { m.fail(e.message); }
+  };
+  body.addEventListener('submit', e => { e.preventDefault(); save(); });
+  body.append(h('button', {type: 'submit', hidden: true}));
+  const m = modal({title, body, actions: [
+    h('button', {class: 'btn', type: 'button', onclick: () => m.close()}, 'Cancel'),
+    h('button', {class: 'btn primary', type: 'button', onclick: save}, submit),
+  ]});
+  return m;
+}
+
+function switchEl(checked, onChange, label) {
+  return h('label', {class: 'switch', title: label},
+    h('input', {type: 'checkbox', checked, 'aria-label': label, onchange: e => onChange(e.target.checked)}),
+    h('span'));
+}
+
+function statusEl(status, error) {
+  const label = {read: 'Read', delivered: 'Delivered', failed: 'Failed'}[status] || status;
+  return h('span', {class: 'status ' + status, title: error || ''}, h('i'), label);
+}
+
+const num = n => Number(n || 0).toLocaleString('en-US');
+const pct = (a, b, digits = 1) => (b ? (a / b * 100).toFixed(digits) + '%' : '–');
+
+/** '2026-12-29 09:15:43' -> '29 Dec, 9:15 AM' */
+function fmtTime(s) {
+  const d = new Date(s.replace(' ', 'T'));
+  return d.toLocaleDateString('en-GB', {day: '2-digit', month: 'short'}) + ', ' +
+    d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+}
+
+// ---- placeholders: the same rules as store.render() on the server ----
+const PH_RE = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
+
+function renderTemplate(body, placeholders, contact, value) {
+  const byKey = Object.fromEntries(placeholders.map(p => [p.key, p]));
+  const now = new Date();
+  return body.replace(PH_RE, (whole, key) => {
+    const ph = byKey[key];
+    if (!ph) return whole;
+    let out = '';
+    if (ph.source.startsWith('contact.')) out = (contact || {})[ph.source.split('.')[1]] || '';
+    else if (ph.source === 'value') out = value || '';
+    else if (ph.source === 'system.date') out = now.toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'});
+    else if (ph.source === 'system.time') out = now.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+    return out !== '' ? String(out) : (ph.default_value || '');
+  });
+}
+
+function unknownTokens(body, placeholders) {
+  const known = new Set(placeholders.map(p => p.key));
+  return [...new Set([...body.matchAll(PH_RE)].map(m => m[1]))].filter(k => !known.has(k));
+}
+
+/** WhatsApp text formatting (*bold* _italic_ ~strike~) -> safe HTML string. */
+function waFormat(text) {
+  const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return esc
+    .replace(/\*([^*\n]+)\*/g, '<b>$1</b>')
+    .replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s).,!?])/gm, '$1<i>$2</i>')
+    .replace(/~([^~\n]+)~/g, '<s>$1</s>');
+}
+
+function bubbleEl(text) {
+  const b = h('div', {class: 'bubble'});
+  b.innerHTML = waFormat(text);
+  b.append(h('span', {class: 'meta'}, new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + ' ✓✓'));
+  return b;
+}
+
+function pageHead(title, sub, ...actions) {
+  return h('div', {class: 'page-head'},
+    h('div', null, h('h1', null, title), h('p', null, sub)),
+    h('div', {class: 'row'}, actions));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('#reset-demo').addEventListener('click', () => act(async () => {
+    if (!confirm('Reset the demo? Every change you made here is replaced with fresh dummy data.')) return;
+    await api('POST', '/api/reset-demo');
+    toast('Demo data reset');
+    route();
+  }));
+});
+
+// ============================================================
+// In-browser stand-in for the Flask + SQLite backend of the real
+// system. Same routes and rules; data lives in memory and is
+// rebuilt on every page load. Nothing is ever sent.
+// ============================================================
+const Backend = (() => {
+  const SOURCES = {
+    'contact.name': 'Contact name', 'contact.dept': 'Contact department',
+    'contact.designation': 'Contact designation', 'contact.phone': 'Contact phone',
+    'value': 'Value (set per schedule / department)', 'system.date': "Today's date",
+    'system.time': 'Current time', 'custom': 'Fixed text',
+  };
+  const HISTORY_DAYS = 60, GRACE_MIN = 30;
+  const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const RE = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
+
+  // ---- dates (weekday numbers follow the server: 0 = Monday) ----
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const stamp = d => ymd(d) + ' ' + hm(d) + ':' + pad(d.getSeconds());
+  const parse = s => new Date(s.replace(' ', 'T'));
+  const weekday = d => (d.getDay() + 6) % 7;
+  const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const at = (day, h, m) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m);
+  const t12 = (h, m) => (h % 12 || 12) + ':' + pad(m) + ' ' + (h < 12 ? 'AM' : 'PM');
+  const dayLabel = d => pad(d.getDate()) + ' ' + MONTHS[d.getMonth()];
+  const validTime = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+
+  // ---- random ----
+  function makeRng(next) {
+    return {
+      random: next,
+      int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)),
+      uniform: (lo, hi) => lo + next() * (hi - lo),
+      choice: a => a[Math.floor(next() * a.length)],
+      shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; },
+    };
+  }
+  function seeded(seed) {
+    let a = seed >>> 0;
+    return makeRng(() => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    });
+  }
+  const LIVE = makeRng(Math.random);
+
+  // ---- placeholder rendering ----
+  function render(body, phs, contact, value, now) {
+    return body.replace(RE, (whole, key) => {
+      const ph = phs[key];
+      if (!ph) return whole;
+      let out = '';
+      if (ph.source.startsWith('contact.')) out = contact[ph.source.split('.')[1]] || '';
+      else if (ph.source === 'value') out = value || '';
+      else if (ph.source === 'system.date') out = dayLabel(now) + ' ' + now.getFullYear();
+      else if (ph.source === 'system.time') out = t12(now.getHours(), now.getMinutes());
+      return out !== '' ? String(out) : (ph.default_value || '');
+    });
+  }
+  const valueFor = (vals, deptId) => vals[String(deptId)] || vals.default || '';
+
+  // ---- send simulation ----
+  const ERRORS = ['Number not on WhatsApp', 'Number not on WhatsApp', 'Number not on WhatsApp', 'Number not on WhatsApp',
+    'Number not on WhatsApp', 'Session disconnected', 'Session disconnected', 'Rate limit exceeded', 'Rate limit exceeded', 'Request timeout'];
+  const DEPT_FAIL = {Store: 0.035, Maintenance: 0.02};
+  const DEPT_READ = {Quality: 0.10, Merchandising: 0.08, Store: -0.12, Maintenance: -0.08};
+  const CAT_READ = {'Quality Alert': 0.10, 'Production Report': 0.04, Shipment: 0.06, Announcement: -0.14, Attendance: -0.05};
+  const hourRead = h => (h >= 9 && h <= 11 ? 0.10 : h >= 12 && h <= 14 ? -0.04 : h >= 15 && h <= 17 ? 0.04 : h >= 19 ? -0.16 : 0);
+
+  function simulate(r, flaky, dept, category, hour) {
+    const pFail = flaky ? 0.62 : 0.022 + (DEPT_FAIL[dept] || 0);
+    if (r.random() < pFail) return ['failed', flaky ? 'Number not on WhatsApp' : r.choice(ERRORS)];
+    const pRead = 0.64 + (DEPT_READ[dept] || 0) + (CAT_READ[category] || 0) + hourRead(hour);
+    return [r.random() < pRead ? 'read' : 'delivered', null];
+  }
+
+  // ---- dummy data ----
+  const DEPTS = {
+    'Cutting': ['Cutting Manager', 'Cutting Supervisor', 'Marker Man', 'Cutting In-charge'],
+    'Sewing': ['Production Manager', 'Line Chief', 'Line Supervisor', 'Floor In-charge'],
+    'Finishing': ['Finishing Manager', 'Finishing Supervisor', 'Packing In-charge'],
+    'Quality': ['QA Manager', 'QC Inspector', 'Quality Auditor', 'Lab In-charge'],
+    'Maintenance': ['Maintenance Manager', 'Electrician', 'Mechanic'],
+    'Store': ['Store Manager', 'Store Officer', 'Inventory Clerk'],
+    'HR & Admin': ['HR Manager', 'Admin Officer', 'Welfare Officer', 'Compliance Officer'],
+    'Merchandising': ['Merchandising Manager', 'Senior Merchandiser', 'Merchandiser'],
+  };
+  const DEPT_SIZE = {'Cutting': 7, 'Sewing': 14, 'Finishing': 8, 'Quality': 9, 'Maintenance': 6, 'Store': 5, 'HR & Admin': 6, 'Merchandising': 7};
+  const NAMES = ('Abdul Karim|Farhana Akter|Mizanur Rahman|Shahidul Islam|Nasrin Sultana|Rafiqul Islam|' +
+    'Tania Rahman|Jahangir Alam|Sumaiya Khatun|Kamrul Hasan|Rokeya Begum|Anisur Rahman|Shirin Akter|' +
+    'Monirul Islam|Sabina Yasmin|Delwar Hossain|Nusrat Jahan|Habibur Rahman|Mahmuda Khatun|Saiful Islam|' +
+    'Ayesha Siddiqua|Masud Rana|Lutfun Nahar|Zahid Hasan|Parvin Akter|Tofazzal Hossain|Ruma Akter|' +
+    'Nazmul Huda|Salma Begum|Imran Hossain|Jannatul Ferdous|Shafiqul Islam|Morsheda Begum|Arif Hossain|' +
+    'Kohinoor Begum|Sohel Rana|Taslima Akter|Belal Uddin|Shamima Nasrin|Golam Mostafa|Rehana Parvin|' +
+    'Alamgir Kabir|Fatema Khatun|Mehedi Hasan|Sharmin Sultana|Nurul Amin|Hasina Akter|Rubel Mia|' +
+    'Laila Arjumand|Touhidul Islam|Mousumi Akter|Ashraful Alam|Rina Begum|Sajjad Hossain|Dilruba Yasmin|' +
+    'Emdadul Haque|Kulsum Akter|Faruk Ahmed|Sadia Afrin|Mostafizur Rahman|Bilkis Begum|Tariqul Islam').split('|');
+  const CATEGORIES = ['Production Report', 'Quality Alert', 'Attendance', 'Maintenance', 'Shipment', 'Announcement'];
+  const PLACEHOLDERS = [
+    ['name', 'Contact name', 'contact.name', ''], ['dept', 'Department', 'contact.dept', ''],
+    ['value', 'Value', 'value', 'N/A'], ['designation', 'Designation', 'contact.designation', ''],
+    ['date', "Today's date", 'system.date', ''], ['time', 'Current time', 'system.time', ''],
+    ['target', 'Rejection target', 'custom', '4%'], ['company', 'Company name', 'custom', 'Demo Apparels Ltd.'],
+  ];
+  // key -> [name, category, body, value generator]
+  const TEMPLATES = {
+    rejection: ['Daily rejection alert', 'Quality Alert',
+      'Dear {{name}},\n*{{dept}}* rejection today: *{{value}}* (target {{target}}).\nPlease review and share the corrective action.\n\n_{{company}} · {{date}}_',
+      r => r.uniform(2.6, 7.4).toFixed(1) + '%'],
+    production: ['Hourly production update', 'Production Report',
+      "{{name}}, *{{dept}}* output till {{time}}: *{{value}} pcs*.\nKeep the line balanced to hit today's target.",
+      r => r.int(850, 1650).toLocaleString('en-US')],
+    efficiency: ['End-of-day efficiency', 'Production Report',
+      "Dear {{name}} ({{designation}}),\nToday's *{{dept}}* efficiency closed at *{{value}}*.\n\n_{{company}} · {{date}}_",
+      r => r.int(52, 78) + '%'],
+    attendance: ['Morning attendance summary', 'Attendance',
+      'Good morning {{name}},\n*{{dept}}* absent today: *{{value}}* person(s).\nPlease arrange line balancing accordingly.',
+      r => String(r.int(1, 18))],
+    downtime: ['Machine downtime alert', 'Maintenance',
+      '{{name}}, machine downtime recorded in *{{dept}}* today: *{{value}} min*.\nPlease confirm the breakdown report by end of shift.',
+      r => String(r.int(10, 140))],
+    shipment: ['Shipment countdown', 'Shipment',
+      'Dear {{name}},\nReminder for *{{dept}}*: {{value}}.\nShare any risk to the ex-factory date today.',
+      r => 'PO-' + r.int(4100, 4990) + ' ex-factory in ' + r.int(2, 9) + ' days'],
+    notice: ['General notice', 'Announcement', 'Dear {{name}},\n{{value}}\n\n_{{company}}_',
+      r => r.choice(['Fire drill will be held tomorrow at 11:00 AM.',
+        'Monthly review meeting on Thursday at 3:00 PM in the conference room.',
+        'Buyer audit visit scheduled for next Sunday. Keep work areas tidy.',
+        'Salary will be disbursed on the 7th of this month.'])],
+    overtime: ['Overtime plan', 'Attendance',
+      '{{name}}, planned overtime for *{{dept}}* today: *{{value}}*.\nPlease confirm manpower before 4:00 PM.',
+      r => r.choice([1, 2, 2, 3]) + ' hour(s)'],
+  };
+  const SAT_THU = [0, 1, 2, 3, 5, 6];      // Friday (4) is the weekly holiday
+  // name, template key, departments, freq, days, times, started N days ago, enabled
+  const SCHEDULES = [
+    ['Rejection alert - floor', 'rejection', ['Sewing', 'Finishing', 'Quality'], 'weekly', SAT_THU, ['16:30', '19:30'], 60, true],
+    ['Hourly output - production', 'production', ['Cutting', 'Sewing', 'Finishing'], 'weekly', SAT_THU, ['11:00', '15:00'], 60, true],
+    ['Morning attendance', 'attendance', ['HR & Admin', 'Sewing', 'Cutting', 'Finishing'], 'weekly', SAT_THU, ['09:15'], 60, true],
+    ['Efficiency close', 'efficiency', ['Sewing', 'Cutting', 'Finishing', 'Merchandising'], 'weekly', SAT_THU, ['20:15'], 44, true],
+    ['Downtime alert', 'downtime', ['Maintenance', 'Sewing'], 'daily', [], ['13:00', '17:30'], 36, true],
+    ['Shipment countdown', 'shipment', ['Merchandising', 'Store', 'Finishing'], 'weekly', [0, 2, 5], ['10:00'], 28, true],
+    ['Weekly notice', 'notice', Object.keys(DEPTS), 'weekly', [5], ['09:30'], 60, true],
+    ['Overtime plan', 'overtime', ['Sewing', 'Finishing'], 'weekly', [0, 1, 2, 3], ['14:30'], 20, false],
+  ];
+
+  const runsOn = (s, day) => s.freq === 'daily' || (s.freq === 'weekly' ? s.days.includes(weekday(day)) : s.run_date === ymd(day));
+
+  // ---- the "database" ----
+  let S;
+  const nextId = table => (S.seq[table] = (S.seq[table] || 0) + 1);
+  const byId = (table, id) => S[table].find(r => r.id === id);
+  const phMap = () => Object.fromEntries(S.placeholder.map(p => [p.key, p]));
+  const deptName = id => (byId('department', id) || {}).name;
+
+  function seed() {
+    const r = seeded(42);
+    S = {department: [], contact: [], category: [], placeholder: [], template: [], schedule: [], log: [], seq: {}};
+    const deptId = {}, catId = {};
+    for (const name of Object.keys(DEPTS)) { deptId[name] = nextId('department'); S.department.push({id: deptId[name], name}); }
+    for (const name of CATEGORIES) { catId[name] = nextId('category'); S.category.push({id: catId[name], name}); }
+    for (const [key, label, source, def] of PLACEHOLDERS) S.placeholder.push({id: nextId('placeholder'), key, label, source, default_value: def});
+
+    const names = r.shuffle(NAMES.slice());
+    let n = 0;
+    for (const [dept, size] of Object.entries(DEPT_SIZE)) {
+      for (let i = 0; i < size; i++) {
+        S.contact.push({id: nextId('contact'), name: names[n], phone: '+88017005' + String(55000 + n * 37 % 1000).padStart(5, '0'),
+          designation: i === 0 ? DEPTS[dept][0] : r.choice(DEPTS[dept].slice(1)), dept_id: deptId[dept],
+          active: n === 11 || n === 40 ? 0 : 1, sim_flaky: n === 5 || n === 23 || n === 51 ? 1 : 0});
+        n++;
+      }
+    }
+
+    const tpl = {};
+    for (const [key, [name, cat, body, gen]] of Object.entries(TEMPLATES)) {
+      const id = nextId('template');
+      S.template.push({id, name, category_id: catId[cat], body});
+      tpl[key] = {id, cat, body, gen};
+    }
+
+    const phs = phMap();
+    const now = new Date(), today = startOfDay(now);
+    const scheds = [];
+    for (const [name, tkey, depts, freq, days, times, age, enabled] of SCHEDULES) {
+      const t = tpl[tkey];
+      const vals = {default: t.gen(r)};
+      for (const d of depts) vals[String(deptId[d])] = t.gen(r);
+      const row = {id: nextId('schedule'), name, template_id: t.id, dept_ids: depts.map(d => deptId[d]), freq, days: days.slice(),
+        run_date: '', times: times.slice(), vals, enabled, last_run_key: '', last_run_at: null};
+      S.schedule.push(row);
+      scheds.push({row, tkey, depts: new Set(depts.map(d => deptId[d])), age});
+    }
+
+    const rows = [];
+    function add(schedId, tkey, group, dt, mode, slotKey, outage) {
+      const t = tpl[tkey], perDept = {};
+      for (const c of group) {
+        const dept = deptName(c.dept_id);
+        if (!(dept in perDept)) perDept[dept] = t.gen(r);
+        const text = render(t.body, phs, {...c, dept}, perDept[dept], dt);
+        const [status, error] = outage && r.random() < 0.85 ? ['failed', 'Session disconnected'] : simulate(r, c.sim_flaky, dept, t.cat, dt.getHours());
+        rows.push({schedule_id: schedId, template_id: t.id, category_id: catId[t.cat], contact_id: c.id, dept_id: c.dept_id,
+          contact_name: c.name, phone: c.phone, body: text, mode, status, error, slot_key: slotKey,
+          sent_at: stamp(new Date(dt.getTime() + r.int(0, 50) * 1000))});
+      }
+    }
+
+    for (let back = HISTORY_DAYS - 1; back >= 0; back--) {
+      const day = addDays(today, -back);
+      for (const s of scheds) {
+        // the paused schedule stopped 5 days ago
+        if (back > s.age || (!s.row.enabled && back < 5)) continue;
+        if (!runsOn(s.row, day)) continue;
+        for (const t of s.row.times) {
+          const [hh, mm] = t.split(':').map(Number);
+          const dt = at(day, hh, mm);
+          if (dt > now) continue;
+          const key = ymd(dt) + ' ' + t;
+          // one bad afternoon 6 days ago: the WhatsApp session dropped
+          add(s.row.id, s.tkey, S.contact.filter(c => s.depts.has(c.dept_id) && c.active), dt, 'scheduled', key, back === 6 && hh >= 16 && hh <= 17);
+          s.row.last_run_key = key;
+          s.row.last_run_at = stamp(dt);
+        }
+      }
+      // a few manual (on-demand) sends
+      if (weekday(day) !== 4) {
+        for (let k = r.choice([0, 1, 1, 2]); k > 0; k--) {
+          const dt = at(day, r.int(9, 18), r.choice([5, 20, 40, 50]));
+          if (dt > now) continue;
+          const dept = deptId[r.choice(Object.keys(DEPTS))];
+          add(null, r.choice(['notice', 'shipment', 'rejection', 'production']), S.contact.filter(c => c.dept_id === dept && c.active), dt, 'manual', null, false);
+        }
+      }
+    }
+    rows.sort((a, b) => (a.sent_at < b.sent_at ? -1 : a.sent_at > b.sent_at ? 1 : 0));
+    for (const row of rows) { row.id = nextId('log'); S.log.push(row); }
+    return rows.length;
+  }
+
+  // ---- simulated dispatch ----
+  function dispatch(s, mode, slotKey) {
+    const out = {total: 0, read: 0, delivered: 0, failed: 0};
+    const t = byId('template', s.template_id);
+    if (!t) return out;
+    const category = (byId('category', t.category_id) || {}).name;
+    const phs = phMap(), now = new Date(), sentAt = stamp(now);
+    const group = S.contact.filter(c => c.active && s.dept_ids.includes(c.dept_id))
+      .map(c => ({...c, dept: deptName(c.dept_id)}))
+      .sort((a, b) => a.dept.localeCompare(b.dept) || a.name.localeCompare(b.name));
+    for (const c of group) {
+      const [status, error] = simulate(LIVE, c.sim_flaky, c.dept, category, now.getHours());
+      S.log.push({id: nextId('log'), schedule_id: s.id, template_id: t.id, category_id: t.category_id, contact_id: c.id, dept_id: c.dept_id,
+        contact_name: c.name, phone: c.phone, body: render(t.body, phs, c, valueFor(s.vals, c.dept_id), now),
+        mode, status, error, slot_key: slotKey || null, sent_at: sentAt});
+      out.total++;
+      out[status]++;
+    }
+    s.last_run_at = sentAt;
+    if (slotKey) s.last_run_key = slotKey;
+    return out;
+  }
+
+  /** Once a minute: fire schedule slots that are due (within GRACE_MIN of their time). */
+  function tick() {
+    const now = new Date(), today = ymd(now);
+    for (const s of S.schedule) {
+      if (!s.enabled || !runsOn(s, now)) continue;
+      for (const slot of s.times.slice().sort()) {
+        const [hh, mm] = slot.split(':').map(Number);
+        const dt = at(now, hh, mm), key = today + ' ' + slot;
+        if (dt <= now && now - dt <= GRACE_MIN * 60000 && (s.last_run_key || '') < key) dispatch(s, 'scheduled', key);
+      }
+    }
+  }
+
+  // ---- display helpers ----
+  function fmtDt(dt) {
+    if (!dt) return null;
+    if (typeof dt === 'string') dt = parse(dt);
+    const diff = Math.round((startOfDay(dt) - startOfDay(new Date())) / 86400000);
+    const label = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : dayLabel(dt);
+    return label + ', ' + t12(dt.getHours(), dt.getMinutes());
+  }
+
+  function nextRun(s) {
+    if (!s.enabled) return null;
+    const now = new Date();
+    for (let off = 0; off < 8; off++) {
+      const day = addDays(now, off);
+      if (!runsOn(s, day)) continue;
+      for (const slot of s.times.slice().sort()) {
+        const [hh, mm] = slot.split(':').map(Number);
+        const dt = at(day, hh, mm);
+        if (dt > now) return dt;
+      }
+    }
+    return null;
+  }
+
+  // ---- validation (same messages as the server) ----
+  const fail = msg => { throw new Error(msg); };
+  const text = v => String(v == null ? '' : v).trim();
+  const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+  function contactFields(d) {
+    const name = text(d.name), phone = String(d.phone || '').replace(/[ -]/g, '');
+    if (!name) fail('Name is required');
+    if (!/^\+\d{7,15}$/.test(phone)) fail('Phone must be in international format, e.g. +8801712345678');
+    if (!byId('department', Number(d.dept_id))) fail('Choose a department');
+    return {name, phone, designation: text(d.designation), dept_id: Number(d.dept_id), active: d.active === false ? 0 : 1};
+  }
+
+  function placeholderFields(d, id) {
+    const key = text(d.key).replace(/^[{} ]+|[{} ]+$/g, ''), label = text(d.label);
+    if (!/^[A-Za-z0-9_]+$/.test(key)) fail('Placeholder name can only use letters, numbers and _ (e.g. target_qty)');
+    if (!label) fail('Label is required');
+    if (!(d.source in SOURCES)) fail('Choose where the placeholder gets its text');
+    if (S.placeholder.some(p => p.key === key && p.id !== id)) fail('{{' + key + '}} already exists');
+    return {key, label, source: d.source, default_value: text(d.default_value)};
+  }
+
+  function templateFields(d) {
+    const name = text(d.name), body = text(d.body);
+    if (!name || !body) fail('Template name and message are required');
+    let cat = d.category_id;
+    const newCat = text(d.new_category);
+    if (newCat) {
+      let found = S.category.find(c => sameName(c.name, newCat));
+      if (!found) { found = {id: nextId('category'), name: newCat}; S.category.push(found); }
+      cat = found.id;
+    } else if (!byId('category', Number(cat))) fail('Choose a category');
+    return {name, category_id: Number(cat), body};
+  }
+
+  function scheduleFields(d) {
+    const name = text(d.name);
+    if (!name) fail('Schedule name is required');
+    if (!byId('template', Number(d.template_id))) fail('Choose a template');
+    const deptIds = (d.dept_ids || []).map(Number);
+    if (!deptIds.length) fail('Choose at least one department');
+    const days = (d.days || []).map(Number).sort(), runDate = text(d.run_date);
+    if (d.freq === 'weekly' && !days.length) fail('Choose at least one weekday');
+    if (d.freq === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(runDate)) fail('Choose the date to send on');
+    if (!['daily', 'weekly', 'once'].includes(d.freq)) fail('Choose how often to send');
+    const times = [...new Set((d.times || []).map(text).filter(Boolean))].sort();
+    if (!times.length) fail('Add at least one send time');
+    for (const t of times) if (!validTime(t)) fail("Bad time '" + t + "'");
+    const vals = {};
+    for (const [k, v] of Object.entries(d.vals || {})) if (text(v)) vals[String(k)] = text(v);
+    return {name, template_id: Number(d.template_id), dept_ids: deptIds, freq: d.freq, days: d.freq === 'weekly' ? days : [],
+      run_date: d.freq === 'once' ? runDate : '', times, vals, enabled: d.enabled !== false};
+  }
+
+  // ---- send log queries ----
+  function logFilter(a, start, end) {
+    const dept = /^\d+$/.test(a.dept || '') ? Number(a.dept) : null;
+    const category = /^\d+$/.test(a.category || '') ? Number(a.category) : null;
+    const status = ['read', 'delivered', 'failed'].includes(a.status) ? a.status : null;
+    const mode = ['scheduled', 'manual'].includes(a.mode) ? a.mode : null;
+    const q = text(a.q).toLowerCase();
+    return l => (!start || l.sent_at >= start) && (!end || l.sent_at < end) &&
+      (dept == null || l.dept_id === dept) && (category == null || l.category_id === category) &&
+      (!status || l.status === status) && (!mode || l.mode === mode) &&
+      (!q || l.contact_name.toLowerCase().includes(q) || l.phone.includes(q) || l.body.toLowerCase().includes(q));
+  }
+
+  function tally(o, l) {
+    o.total++;
+    if (l.status === 'failed') o.failed++;
+    else { o.delivered++; if (l.status === 'read') o.read++; }
+    return o;
+  }
+  const zero = extra => ({...extra, total: 0, delivered: 0, read: 0, failed: 0});
+
+  /** GROUP BY: describe(row) returns {key, ...labels} or null to drop the row (a failed join). */
+  function grouped(rows, describe, order) {
+    const groups = new Map();
+    for (const l of rows) {
+      const d = describe(l);
+      if (!d) continue;
+      const {key, ...labels} = d;
+      if (!groups.has(key)) groups.set(key, zero(labels));
+      tally(groups.get(key), l);
+    }
+    return [...groups.values()].sort(order || ((a, b) => b.total - a.total));
+  }
+
+  function dashboard(a) {
+    const days = ['7', '14', '30'].includes(a.days) ? Number(a.days) : 30;
+    const start = addDays(startOfDay(new Date()), -(days - 1));
+    const scope = {dept: a.dept, category: a.category};
+    const rows = S.log.filter(logFilter(scope, stamp(start)));
+    const prev = S.log.filter(logFilter(scope, stamp(addDays(start, -days)), stamp(start)));
+    const sum = list => list.reduce(tally, zero());
+
+    const byDay = {};
+    for (const l of rows) tally(byDay[l.sent_at.slice(0, 10)] || (byDay[l.sent_at.slice(0, 10)] = zero()), l);
+    const daily = [];
+    for (let i = 0; i < days; i++) {
+      const d = addDays(start, i), x = byDay[ymd(d)] || zero();
+      daily.push({day: ymd(d), label: dayLabel(d), weekday: WD[d.getDay()], read: x.read, delivered: x.delivered - x.read, failed: x.failed});
+    }
+    const named = (table, field) => l => { const x = byId(table, l[field]); return x ? {key: x.id, name: x.name} : null; };
+
+    return {
+      days, kpi: sum(rows), prev: sum(prev), daily,
+      by_category: grouped(rows, named('category', 'category_id')),
+      by_dept: grouped(rows, named('department', 'dept_id')),
+      by_template: grouped(rows, l => {
+        const t = byId('template', l.template_id), c = t && byId('category', t.category_id);
+        return c ? {key: t.id, name: t.name, category: c.name} : null;
+      }),
+      by_hour: grouped(rows, l => ({key: l.sent_at.slice(11, 13), hour: Number(l.sent_at.slice(11, 13))}), (x, y) => x.hour - y.hour),
+      by_mode: grouped(rows, l => ({key: l.mode, name: l.mode})),
+      errors: grouped(rows.filter(l => l.status === 'failed'), l => ({key: l.error, name: l.error})).map(e => ({name: e.name, total: e.total})),
+      problem_contacts: grouped(rows, l => {
+        const dept = deptName(l.dept_id);
+        return dept ? {key: l.contact_id, name: l.contact_name, phone: l.phone, dept} : null;
+      }, (x, y) => y.failed / y.total - x.failed / x.total || y.failed - x.failed)
+        .filter(c => c.failed >= 3 && c.failed * 5 >= c.total).slice(0, 6),
+      schedules: {total: S.schedule.length, active: S.schedule.filter(s => s.enabled).length},
+      contacts: {total: S.contact.length, active: S.contact.filter(c => c.active).length},
+    };
+  }
+
+  // ---- routes ----
+  const OK = {ok: true};
+  const byName = (a, b) => a.name.localeCompare(b.name);
+
+  function meta() {
+    return {
+      departments: S.department.map(d => {
+        const members = S.contact.filter(c => c.dept_id === d.id);
+        return {id: d.id, name: d.name, contacts: members.length, active: members.filter(c => c.active).length};
+      }).sort(byName),
+      categories: S.category.slice(),
+      placeholders: S.placeholder.slice(),
+      sources: SOURCES,
+      live_api: false,           // the public demo has no API key, so "Send test" is off
+    };
+  }
+
+  function contactsList() {
+    const since = stamp(addDays(new Date(), -30)), count = {};
+    for (const l of S.log) {
+      if (l.sent_at < since) continue;
+      const x = count[l.contact_id] || (count[l.contact_id] = {total: 0, failed: 0});
+      x.total++;
+      if (l.status === 'failed') x.failed++;
+    }
+    return S.contact.map(c => ({id: c.id, name: c.name, phone: c.phone, designation: c.designation, dept_id: c.dept_id, active: c.active,
+      dept: deptName(c.dept_id), sent_30d: (count[c.id] || {}).total || 0, failed_30d: (count[c.id] || {}).failed || 0}))
+      .sort((a, b) => a.dept.localeCompare(b.dept) || byName(a, b));
+  }
+
+  function templatesList() {
+    return S.template.map(t => ({id: t.id, name: t.name, body: t.body, category_id: t.category_id,
+      category: byId('category', t.category_id).name, schedules: S.schedule.filter(s => s.template_id === t.id).length}))
+      .sort((a, b) => a.category_id - b.category_id || byName(a, b));
+  }
+
+  function schedulesList() {
+    const active = id => S.contact.filter(c => c.dept_id === id && c.active).length;
+    return S.schedule.slice().sort((a, b) => b.enabled - a.enabled || byName(a, b)).map(s => {
+      const t = byId('template', s.template_id);
+      const dids = s.dept_ids.filter(id => byId('department', id));
+      const times = s.times.slice().sort();
+      const off = DAY_NAMES.filter((_, i) => !s.days.includes(i));
+      const when = s.freq === 'daily' ? 'Every day'
+        : s.freq === 'once' ? 'Once on ' + (s.run_date || '?')
+        : !off.length ? 'Every day' : off.length === 1 ? 'Every day except ' + off[0] : s.days.slice().sort().map(i => DAY_NAMES[i]).join(', ');
+      return {id: s.id, name: s.name, template_id: s.template_id, template: t.name, category: byId('category', t.category_id).name,
+        dept_ids: dids, depts: dids.map(deptName), recipients: dids.reduce((n, id) => n + active(id), 0),
+        freq: s.freq, days: s.days.slice(), run_date: s.run_date, times, when,
+        times_label: times.map(x => t12(...x.split(':').map(Number))).join(', '),
+        vals: s.vals, enabled: s.enabled, next_run: fmtDt(nextRun(s)), last_run: fmtDt(s.last_run_at)};
+    });
+  }
+
+  function logsList(a) {
+    const match = logFilter(a), offset = Number(a.offset) || 0, rows = [];
+    let total = 0;
+    for (let i = S.log.length - 1; i >= 0; i--) {            // newest first
+      const l = S.log[i];
+      if (!match(l)) continue;
+      if (total >= offset && rows.length < 100) {
+        rows.push({id: l.id, sent_at: l.sent_at, contact_name: l.contact_name, phone: l.phone, body: l.body, mode: l.mode,
+          status: l.status, error: l.error, dept: deptName(l.dept_id) || '-',
+          category: (byId('category', l.category_id) || {}).name || '-', template: (byId('template', l.template_id) || {}).name || '(deleted)'});
+      }
+      total++;
+    }
+    return {total, rows};
+  }
+
+  const drop = (table, id) => { S[table] = S[table].filter(r => r.id !== id); };
+
+  function handle(method, path, query, body) {
+    const [, resource, rawId, action] = path.split('/').filter(Boolean);
+    const id = rawId ? Number(rawId) : null;
+    const route = method + ' ' + resource + (id ? '/:id' : '') + (action ? '/' + action : '');
+    switch (route) {
+      case 'GET meta': return meta();
+      case 'GET contacts': return contactsList();
+      case 'GET templates': return templatesList();
+      case 'GET schedules': return schedulesList();
+      case 'GET logs': return logsList(query);
+      case 'GET dashboard': return dashboard(query);
+      case 'POST reset-demo': return {ok: true, rows: seed()};
+      case 'POST test-send': return fail('Real sending is switched off in this public demo');
+
+      case 'POST departments': case 'POST departments/:id': {
+        const name = text(body.name);
+        if (!name) fail('Department name is required');
+        if (S.department.some(d => sameName(d.name, name) && d.id !== id)) fail('That department already exists');
+        if (id) { byId('department', id).name = name; return OK; }
+        const row = {id: nextId('department'), name};
+        S.department.push(row);
+        return {ok: true, id: row.id};
+      }
+      case 'DELETE departments/:id':
+        if (S.contact.some(c => c.dept_id === id)) fail("Move or delete this department's contacts first");
+        drop('department', id);
+        return OK;
+
+      case 'POST contacts': {
+        const row = {id: nextId('contact'), sim_flaky: 0, ...contactFields(body)};
+        S.contact.push(row);
+        return {ok: true, id: row.id};
+      }
+      case 'POST contacts/:id': {
+        const row = byId('contact', id);
+        if (Object.keys(body).join() === 'active') row.active = body.active ? 1 : 0;      // quick toggle from the table
+        else Object.assign(row, contactFields(body));
+        return OK;
+      }
+      case 'DELETE contacts/:id': drop('contact', id); return OK;
+
+      case 'POST placeholders': {
+        const row = {id: nextId('placeholder'), ...placeholderFields(body, 0)};
+        S.placeholder.push(row);
+        return {ok: true, id: row.id};
+      }
+      case 'POST placeholders/:id': {
+        const row = byId('placeholder', id);
+        if (!row) fail('Placeholder not found');
+        const f = placeholderFields(body, id), old = row.key;
+        Object.assign(row, f);
+        let renamed = 0;
+        if (f.key !== old) {                       // keep existing templates working
+          for (const t of S.template) {
+            const next = t.body.replace(RE, (whole, key) => (key === old ? '{{' + f.key + '}}' : whole));
+            if (next !== t.body) { t.body = next; renamed++; }
+          }
+        }
+        return {ok: true, templates_updated: renamed};
+      }
+      case 'DELETE placeholders/:id': {
+        const row = byId('placeholder', id);
+        if (row) {
+          const used = S.template.filter(t => [...t.body.matchAll(RE)].some(m => m[1] === row.key)).map(t => t.name);
+          if (used.length) fail('Still used in: ' + used.join(', '));
+          drop('placeholder', id);
+        }
+        return OK;
+      }
+
+      case 'POST templates': {
+        const row = {id: nextId('template'), ...templateFields(body)};
+        S.template.push(row);
+        return {ok: true, id: row.id};
+      }
+      case 'POST templates/:id': Object.assign(byId('template', id), templateFields(body)); return {ok: true, id};
+      case 'DELETE templates/:id': {
+        const used = S.schedule.filter(s => s.template_id === id).map(s => s.name);
+        if (used.length) fail('Used by schedule: ' + used.join(', '));
+        drop('template', id);
+        return OK;
+      }
+
+      case 'POST schedules': {
+        const row = {id: nextId('schedule'), last_run_key: '', last_run_at: null, ...scheduleFields(body)};
+        S.schedule.push(row);
+        return {ok: true, id: row.id};
+      }
+      case 'POST schedules/:id': Object.assign(byId('schedule', id), scheduleFields(body)); return OK;
+      case 'POST schedules/:id/toggle': { const s = byId('schedule', id); s.enabled = !s.enabled; return OK; }
+      case 'POST schedules/:id/send-now': {
+        const s = byId('schedule', id);
+        if (!s) fail('Schedule not found');
+        return {ok: true, result: dispatch(s, 'manual')};
+      }
+      case 'DELETE schedules/:id': drop('schedule', id); return OK;
+    }
+    return fail('Request failed (404)');
+  }
+
+  seed();
+  setInterval(tick, 60000);
+  return {handle};
+})();
+
+/** Same signature as the fetch-based helper in the real system; answers come back as plain JSON copies. */
+async function api(method, url, body) {
+  const [path, qs = ''] = url.split('?');
+  const out = Backend.handle(method, path, Object.fromEntries(new URLSearchParams(qs)), body ? JSON.parse(JSON.stringify(body)) : {});
+  return JSON.parse(JSON.stringify(out));
+}
+
+// Small dependency-free SVG column chart with a hover/focus tooltip.
+const Charts = (() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = (tag, attrs, ...kids) => {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+    el.append(...kids);
+    return el;
+  };
+  let tip;
+
+  /** rows: [{color?, value, name}] - values lead, names follow. */
+  function showTip(x, y, title, rows) {
+    if (!tip) { tip = h('div', {class: 'tip'}); document.body.append(tip); }
+    tip.replaceChildren(h('div', {class: 'tip-title'}, title), ...rows.map(r =>
+      h('div', {class: 'tip-row'}, h('i', {style: 'background:' + (r.color || 'transparent')}), h('b', null, r.value), h('span', null, r.name))));
+    tip.hidden = false;
+    const box = tip.getBoundingClientRect();
+    let left = x + 14, top = y - box.height - 10;
+    if (left + box.width > innerWidth - 8) left = x - box.width - 14;
+    if (top < 8) top = y + 16;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+  function hideTip() { if (tip) tip.hidden = true; }
+
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    const mag = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const m of [1, 2, 2.5, 4, 5, 8, 10]) if (m * mag >= v) return m * mag;
+    return 10 * mag;
+  }
+
+  /**
+   * columns(el, {labels, series: [{name, color, values}], max, fmt, tipTitle(i), extra(i)})
+   * Series are stacked bottom-to-top in the order given.
+   */
+  function columns(el, opt) {
+    const fmt = opt.fmt || (v => Number(v).toLocaleString('en-US'));
+    const W = Math.max(el.clientWidth, 280), H = opt.height || 230;
+    const m = {l: 40, r: 8, t: 10, b: 24};
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const n = opt.labels.length;
+    const totals = opt.labels.map((_, i) => opt.series.reduce((a, se) => a + (se.values[i] || 0), 0));
+    const max = opt.max || niceMax(Math.max(...totals, 1));
+    const y = v => m.t + ph - (v / max) * ph;
+    const band = pw / Math.max(n, 1);
+    const bw = Math.max(3, Math.min(24, band * 0.68));
+    const svg = s('svg', {viewBox: '0 0 ' + W + ' ' + H, height: H, role: 'img', 'aria-label': opt.label || 'Chart'});
+
+    for (let i = 0; i <= 4; i++) {
+      const v = max * i / 4, yy = Math.round(y(v)) + 0.5;
+      svg.append(s('line', {x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: i ? 'var(--grid)' : 'var(--axis)', 'stroke-width': 1}));
+      const t = s('text', {x: m.l - 8, y: yy + 3.5, 'text-anchor': 'end'});
+      t.textContent = fmt(v);
+      svg.append(t);
+    }
+    const every = Math.ceil(n * 48 / pw);
+    opt.labels.forEach((lab, i) => {
+      if ((n - 1 - i) % every) return;            // always keep the latest label
+      const t = s('text', {x: m.l + band * (i + 0.5), y: H - 7, 'text-anchor': 'middle'});
+      t.textContent = lab;
+      svg.append(t);
+    });
+
+    opt.labels.forEach((lab, i) => {
+      const x = m.l + band * i + (band - bw) / 2;
+      let base = 0;
+      const live = opt.series.filter(se => (se.values[i] || 0) > 0);
+      live.forEach((se, k) => {
+        const v = se.values[i];
+        const y0 = y(base), y1 = y(base + v);
+        base += v;
+        const top = k === live.length - 1;
+        const hgt = Math.max(1, y0 - y1 - (top ? 0 : 2));      // 2px surface gap between segments
+        const yTop = y0 - hgt;
+        if (top) {
+          const r = Math.min(4, bw / 2, hgt);
+          svg.append(s('path', {fill: se.color, d: 'M' + x + ' ' + y0 + 'V' + (yTop + r) + 'Q' + x + ' ' + yTop + ' ' + (x + r) + ' ' + yTop +
+            'H' + (x + bw - r) + 'Q' + (x + bw) + ' ' + yTop + ' ' + (x + bw) + ' ' + (yTop + r) + 'V' + y0 + 'Z'}));
+        } else {
+          svg.append(s('rect', {x, y: yTop, width: bw, height: hgt, fill: se.color}));
+        }
+      });
+      const hit = s('rect', {x: m.l + band * i, y: m.t, width: band, height: ph, fill: 'transparent', tabindex: 0});
+      const rows = () => opt.series.slice().reverse().map(se => ({color: se.color, value: fmt(se.values[i] || 0), name: se.name}))
+        .concat(opt.extra ? opt.extra(i) : []);
+      const title = opt.tipTitle ? opt.tipTitle(i) : lab;
+      hit.addEventListener('pointermove', e => { hit.setAttribute('fill', 'var(--hover-wash)'); showTip(e.clientX, e.clientY, title, rows()); });
+      hit.addEventListener('pointerleave', () => { hit.setAttribute('fill', 'transparent'); hideTip(); });
+      hit.addEventListener('focus', () => { const b = hit.getBoundingClientRect(); showTip(b.left + b.width / 2, b.top + 20, title, rows()); });
+      hit.addEventListener('blur', hideTip);
+      svg.append(hit);
+    });
+    el.replaceChildren(svg);
+  }
+
+  return {columns, hideTip};
+})();
+
+const Pages = {};
+
+Pages.dashboard = async () => {
+  const page = $('#page');
+  const state = {days: '30', dept: '', category: ''};
+  const meta = await api('GET', '/api/meta');
+  let data = null;
+  const body = h('div');
+  const redraws = [];          // charts that must re-measure on resize
+
+  const select = (key, all, items) => {
+    const el = h('select', {class: 'input', 'aria-label': all, onchange: e => { state[key] = e.target.value; load(); }},
+      h('option', {value: ''}, all), items.map(i => h('option', {value: i.id}, i.name)));
+    return el;
+  };
+  const seg = h('div', {class: 'seg', role: 'group', 'aria-label': 'Date range'}, ['7', '14', '30'].map(d =>
+    h('button', {type: 'button', class: d === state.days ? 'on' : '', onclick: e => {
+      state.days = d;
+      [...seg.children].forEach(b => b.classList.toggle('on', b === e.target));
+      load();
+    }}, 'Last ' + d + ' days')));
+
+  page.append(
+    pageHead('Dashboard', 'How scheduled and manual WhatsApp messages are performing.'),
+    h('div', {class: 'filters'}, seg, select('dept', 'All departments', meta.departments), select('category', 'All categories', meta.categories)),
+    body);
+
+  async function load() {
+    body.style.opacity = data ? 0.5 : 1;          // keep the previous render while refetching
+    await act(async () => { data = await api('GET', '/api/dashboard?' + new URLSearchParams(state)); });
+    body.style.opacity = 1;
+    if (data) draw();
+  }
+
+  // ---- pieces ----
+  function delta(now, before, {unit = '%', upGood = true} = {}) {
+    if (before == null || isNaN(before) || isNaN(now)) return h('span', null, 'no earlier data');
+    const d = now - before;
+    if (Math.abs(d) < 0.05) return h('span', null, 'no change vs previous ' + data.days + ' days');
+    const good = (d > 0) === upGood;
+    return h('span', null, h('span', {class: 'delta ' + (good ? 'good' : 'bad')}, (d > 0 ? '▲ +' : '▼ −') + Math.abs(d).toFixed(1) + unit),
+      ' vs previous ' + data.days + ' days');
+  }
+
+  function kpi(label, value, foot) {
+    return h('div', {class: 'card kpi'}, h('div', {class: 'k-label'}, label), h('div', {class: 'k-value'}, value), h('div', {class: 'k-foot'}, foot));
+  }
+
+  function card(title, sub, content, tableFn) {
+    const holder = h('div', null, content);
+    let asTable = false;
+    const toggle = tableFn && h('button', {class: 'btn ghost small', type: 'button', onclick: () => {
+      asTable = !asTable;
+      toggle.textContent = asTable ? 'Show chart' : 'Show table';
+      fill(holder, asTable ? tableFn() : content);
+      if (!asTable) redraws.forEach(f => f());
+    }}, 'Show table');
+    return h('div', {class: 'card'},
+      h('div', {class: 'card-head'}, h('div', null, h('h2', null, title), h('p', null, sub)), toggle),
+      h('div', {class: 'card-body'}, holder));
+  }
+
+  function table(heads, rows) {
+    return h('div', {class: 'table-wrap'}, h('table', {class: 't'},
+      h('thead', null, h('tr', null, heads.map(([label, cls]) => h('th', {class: cls || ''}, label)))),
+      h('tbody', null, rows.length ? rows : h('tr', null, h('td', {colspan: heads.length, class: 'empty'}, 'No messages in this selection.')))));
+  }
+
+  /** Ranked rows: name, a bar for volume, then the rates. The table is the chart. */
+  function breakdown(rows, firstHead) {
+    const max = Math.max(...rows.map(r => r.total), 1);
+    return table([[firstHead], ['Messages'], ['Delivered', 'num'], ['Read', 'num'], ['Failed', 'num']], rows.map(r => {
+      const failRate = r.total ? r.failed / r.total : 0;
+      return h('tr', null,
+        h('td', null, r.name, r.category && h('span', {class: 'sub'}, r.category)),
+        h('td', null, h('div', {class: 'bar-cell'},
+          h('div', {class: 'track'}, h('div', {class: 'fill', style: 'width:' + (r.total / max * 100) + '%'})), h('b', null, num(r.total)))),
+        h('td', {class: 'num'}, pct(r.delivered, r.total)),
+        h('td', {class: 'num'}, pct(r.read, r.delivered)),
+        h('td', {class: 'num'}, failRate >= 0.08 && h('span', {class: 'flag'}, '▲ High'), pct(r.failed, r.total)));
+    }));
+  }
+
+  function draw() {
+    const k = data.kpi, p = data.prev;
+    redraws.length = 0;
+    const rate = (a, b) => (b ? a / b * 100 : NaN);
+    const scheduled = (data.by_mode.find(m => m.name === 'scheduled') || {total: 0}).total;
+
+    const kpis = h('div', {class: 'kpis'},
+      kpi('Messages sent', num(k.total), delta(rate(k.total - p.total, p.total), p.total ? 0 : NaN)),
+      kpi('Delivery rate', pct(k.delivered, k.total), delta(rate(k.delivered, k.total), rate(p.delivered, p.total), {unit: ' pts'})),
+      kpi('Read rate', pct(k.read, k.delivered), delta(rate(k.read, k.delivered), rate(p.read, p.delivered), {unit: ' pts'})),
+      kpi('Failed', num(k.failed), h('span', null, pct(k.failed, k.total) + ' of sent · ',
+        h('a', {href: '#logs?status=failed'}, 'view in log'))),
+      kpi('Active schedules', data.schedules.active + ' of ' + data.schedules.total,
+        pct(scheduled, k.total, 0) + ' of messages were scheduled · ' + data.contacts.active + ' active contacts'));
+
+    // daily volume by outcome
+    const series = [
+      {name: 'Read', color: 'var(--series-1)', values: data.daily.map(d => d.read)},
+      {name: 'Delivered, not read', color: 'var(--series-3)', values: data.daily.map(d => d.delivered)},
+      {name: 'Failed', color: 'var(--critical)', values: data.daily.map(d => d.failed)},
+    ];
+    const dailyChart = h('div', {class: 'chart'});
+    const drawDaily = () => Charts.columns(dailyChart, {
+      labels: data.daily.map(d => d.label), series, label: 'Messages per day by outcome',
+      tipTitle: i => data.daily[i].weekday + ', ' + data.daily[i].label,
+      extra: i => [{value: num(data.daily[i].read + data.daily[i].delivered + data.daily[i].failed), name: 'Total'}],
+    });
+    redraws.push(drawDaily);
+    const daily = card('Messages per day', 'By outcome. Friday is the weekly holiday, so volume drops.',
+      h('div', null, h('div', {class: 'legend'}, series.map(se => h('span', null, h('i', {style: 'background:' + se.color}), se.name))), dailyChart),
+      () => table([['Day'], ['Read', 'num'], ['Delivered, not read', 'num'], ['Failed', 'num'], ['Total', 'num']], data.daily.slice().reverse().map(d =>
+        h('tr', null, h('td', null, d.weekday + ', ' + d.label), h('td', {class: 'num'}, num(d.read)), h('td', {class: 'num'}, num(d.delivered)),
+          h('td', {class: 'num'}, num(d.failed)), h('td', {class: 'num'}, num(d.read + d.delivered + d.failed))))));
+
+    // failure reasons
+    const emax = Math.max(...data.errors.map(e => e.total), 1);
+    const errors = card('Why messages failed', num(k.failed) + ' failed in this period.',
+      table([['Reason'], ['Messages']], data.errors.map(e => h('tr', null,
+        h('td', null, e.name || 'Unknown'),
+        h('td', null, h('div', {class: 'bar-cell'}, h('div', {class: 'track'}, h('div', {class: 'fill', style: 'width:' + (e.total / emax * 100) + '%'})), h('b', null, num(e.total))))))));
+
+    // read rate by hour
+    const hours = data.by_hour.filter(x => x.delivered > 0);
+    const hourLabel = hr => (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM');
+    const best = hours.slice().sort((a, b) => b.read / b.delivered - a.read / a.delivered)[0];
+    const hourChart = h('div', {class: 'chart'});
+    const drawHours = () => Charts.columns(hourChart, {
+      labels: hours.map(x => hourLabel(x.hour)), max: 100, fmt: v => Math.round(v) + '%', label: 'Read rate by send hour',
+      series: [{name: 'Read rate', color: 'var(--series-1)', values: hours.map(x => x.read / x.delivered * 100)}],
+      extra: i => [{value: num(hours[i].total), name: 'Messages sent'}],
+    });
+    redraws.push(drawHours);
+    const byHour = card('Read rate by send time',
+      best ? 'Messages sent around ' + hourLabel(best.hour) + ' are read most often (' + pct(best.read, best.delivered, 0) + ').' : 'No messages yet.',
+      hourChart,
+      () => table([['Hour'], ['Messages', 'num'], ['Read rate', 'num']], hours.map(x =>
+        h('tr', null, h('td', null, hourLabel(x.hour)), h('td', {class: 'num'}, num(x.total)), h('td', {class: 'num'}, pct(x.read, x.delivered))))));
+
+    const problems = card('Contacts to check', 'Numbers where 1 in 5 messages or more failed. Usually a wrong or inactive number.',
+      table([['Contact'], ['Department'], ['Failed', 'num'], ['Failure rate', 'num']], data.problem_contacts.map(c => h('tr', null,
+        h('td', null, c.name, h('span', {class: 'sub'}, c.phone)), h('td', null, c.dept),
+        h('td', {class: 'num'}, num(c.failed) + ' of ' + num(c.total)), h('td', {class: 'num'}, pct(c.failed, c.total, 0))))));
+
+    fill(body, 
+      kpis,
+      h('div', {class: 'grid g-21'}, daily, errors),
+      h('div', {class: 'grid g-2'},
+        card('By message category', 'Volume, delivery and read rate for each category.', breakdown(data.by_category, 'Category')),
+        card('By department', 'Which departments receive and read the most.', breakdown(data.by_dept, 'Department'))),
+      h('div', {class: 'grid g-2'}, byHour, problems),
+      h('div', {class: 'grid'}, card('By template', 'Read is a share of delivered messages.', breakdown(data.by_template, 'Template'))));
+    redraws.forEach(f => f());
+  }
+
+  let timer;
+  window.onresize = () => { clearTimeout(timer); timer = setTimeout(() => redraws.forEach(f => f()), 150); };
+  load();
+};
+
+Pages.contacts = async () => {
+  const page = $('#page');
+  let meta, contacts, sel = 'all', query = '';
+  const listEl = h('div', {class: 'card dept-list'});
+  const tableEl = h('div', {class: 'card'});
+
+  page.append(
+    pageHead('Contacts', 'Everyone who can receive messages, grouped by department.',
+      h('button', {class: 'btn', type: 'button', onclick: () => deptForm()}, 'Add department'),
+      h('button', {class: 'btn primary', type: 'button', onclick: () => contactForm()}, 'Add contact')),
+    h('div', {class: 'split'}, listEl, tableEl));
+
+  async function load() {
+    await act(async () => {
+      [meta, contacts] = await Promise.all([api('GET', '/api/meta'), api('GET', '/api/contacts')]);
+      if (sel !== 'all' && !meta.departments.some(d => d.id === sel)) sel = 'all';
+      drawList();
+      drawTable();
+    });
+  }
+
+  function drawList() {
+    const item = (id, name, count) => h('button', {type: 'button', class: sel === id ? 'on' : '', onclick: () => { sel = id; drawList(); drawTable(); }},
+      name, h('span', null, count));
+    fill(listEl, item('all', 'All departments', contacts.length), h('hr'),
+      meta.departments.map(d => item(d.id, d.name, d.contacts)));
+  }
+
+  function drawTable() {
+    const dept = meta.departments.find(d => d.id === sel);
+    const search = h('input', {class: 'input', type: 'search', placeholder: 'Search name, phone or designation', value: query,
+      'aria-label': 'Search contacts', oninput: e => { query = e.target.value; drawRows(); }});
+    const bodyEl = h('div', {class: 'table-wrap'});
+
+    function drawRows() {
+      const ql2 = query.trim().toLowerCase();
+      const shown = contacts.filter(c => (sel === 'all' || c.dept_id === sel) &&
+        (!ql2 || (c.name + ' ' + c.phone + ' ' + c.designation + ' ' + c.dept).toLowerCase().includes(ql2)));
+      count.textContent = shown.length + (shown.length === 1 ? ' contact' : ' contacts');
+      fill(bodyEl, shown.length ? h('table', {class: 't'},
+        h('thead', null, h('tr', null, h('th', null, 'Name'), h('th', null, 'Department'), h('th', null, 'Phone'),
+          h('th', {class: 'num'}, 'Sent (30 days)'), h('th', {class: 'num'}, 'Failed'), h('th', null, 'Active'), h('th'))),
+        h('tbody', null, shown.map(c => h('tr', {class: c.active ? '' : 'off'},
+          h('td', null, c.name, h('span', {class: 'sub'}, c.designation || 'No designation')),
+          h('td', null, h('span', {class: 'chip'}, c.dept)),
+          h('td', {class: 'nowrap token'}, c.phone),
+          h('td', {class: 'num'}, num(c.sent_30d)),
+          h('td', {class: 'num'}, c.sent_30d && c.failed_30d / c.sent_30d >= 0.2 ? h('span', {class: 'flag'}, '▲ Check number') : null,
+            num(c.failed_30d)),
+          h('td', null, switchEl(!!c.active, on => act(async () => { await api('POST', '/api/contacts/' + c.id, {active: on}); load(); }),
+            'Receive messages: ' + c.name)),
+          h('td', {class: 'nowrap'},
+            h('button', {class: 'btn ghost small', type: 'button', onclick: () => contactForm(c)}, 'Edit'),
+            h('button', {class: 'btn ghost small danger', type: 'button', onclick: () => act(async () => {
+              if (!confirm('Delete ' + c.name + '? Their past messages stay in the send log.')) return;
+              await api('DELETE', '/api/contacts/' + c.id);
+              toast('Contact deleted');
+              load();
+            })}, 'Delete'))))))
+        : h('div', {class: 'empty'}, query ? 'No contacts match "' + query + '".' : 'No contacts in this department yet. Use Add contact to create one.'));
+    }
+
+    const count = h('span', {class: 'muted'});
+    fill(tableEl, 
+      h('div', {class: 'toolbar'},
+        h('h2', null, dept ? dept.name : 'All departments'), count, h('span', {class: 'spacer'}),
+        dept && h('button', {class: 'btn ghost small', type: 'button', onclick: () => deptForm(dept)}, 'Rename'),
+        dept && h('button', {class: 'btn ghost small danger', type: 'button', onclick: () => act(async () => {
+          if (!confirm('Delete the department "' + dept.name + '"?')) return;
+          await api('DELETE', '/api/departments/' + dept.id);
+          toast('Department deleted');
+          load();
+        })}, 'Delete department'),
+        search),
+      bodyEl);
+    drawRows();
+  }
+
+  function deptForm(dept) {
+    formModal({
+      title: dept ? 'Rename department' : 'Add department',
+      fields: [{name: 'name', label: 'Department name', value: dept ? dept.name : '', placeholder: 'e.g. Washing'}],
+      onSubmit: async v => {
+        const res = await api('POST', '/api/departments' + (dept ? '/' + dept.id : ''), v);
+        if (!dept) sel = res.id;
+        toast(dept ? 'Department renamed' : 'Department added');
+        load();
+      },
+    });
+  }
+
+  function contactForm(c) {
+    if (!meta.departments.length) return toast('Add a department first', 'error');
+    formModal({
+      title: c ? 'Edit contact' : 'Add contact',
+      fields: [
+        {name: 'name', label: 'Full name', value: c && c.name},
+        {name: 'phone', label: 'WhatsApp number', value: c && c.phone, placeholder: '+8801712345678', hint: 'International format, starting with +'},
+        {name: 'designation', label: 'Designation', value: c && c.designation, placeholder: 'e.g. Line Supervisor'},
+        {name: 'dept_id', label: 'Department', type: 'select', value: c ? c.dept_id : (sel === 'all' ? meta.departments[0].id : sel),
+          options: meta.departments.map(d => [d.id, d.name])},
+        {name: 'active', label: 'Active (receives scheduled messages)', type: 'checkbox', value: c ? c.active : true},
+      ],
+      onSubmit: async v => {
+        v.dept_id = Number(v.dept_id);
+        await api('POST', '/api/contacts' + (c ? '/' + c.id : ''), v);
+        toast(c ? 'Contact saved' : 'Contact added');
+        load();
+      },
+    });
+  }
+
+  load();
+};
+
+Pages.templates = async () => {
+  const page = $('#page');
+  let meta, templates, contacts, cur = null;
+  const blank = () => ({id: null, name: '', category_id: meta.categories[0].id, body: 'Dear {{name}},\n'});
+
+  const listEl = h('div', {class: 'card tpl-list'});
+  const editorEl = h('div', {class: 'card'});
+  const previewEl = h('div', {class: 'card preview-col'});
+  page.append(
+    pageHead('Templates', 'Write a message once. Placeholders are filled in for each contact when it is sent.',
+      h('button', {class: 'btn', type: 'button', onclick: () => placeholderManager()}, 'Manage placeholders'),
+      h('button', {class: 'btn primary', type: 'button', onclick: () => { cur = blank(); draw(); }}, 'New template')),
+    h('div', {class: 'studio'}, listEl, editorEl, previewEl));
+
+  async function load(keepId) {
+    await act(async () => {
+      [meta, templates, contacts] = await Promise.all([api('GET', '/api/meta'), api('GET', '/api/templates'), api('GET', '/api/contacts')]);
+      // keep unsaved edits unless the template was just saved or no longer exists
+      if (keepId) cur = {...templates.find(t => t.id === keepId)};
+      else if (!cur || (cur.id && !templates.some(t => t.id === cur.id))) cur = templates[0] ? {...templates[0]} : blank();
+      draw();
+    });
+  }
+
+  function draw() { drawList(); drawEditor(); }
+
+  function drawList() {
+    const kids = [];
+    let group = null;
+    for (const t of templates) {
+      if (t.category !== group) { group = t.category; kids.push(h('div', {class: 'group'}, group)); }
+      kids.push(h('button', {type: 'button', class: 'item' + (cur && cur.id === t.id ? ' on' : ''), onclick: () => { cur = {...t}; draw(); }}, t.name));
+    }
+    if (!templates.length) kids.push(h('div', {class: 'empty'}, 'No templates yet.'));
+    fill(listEl, ...kids);
+  }
+
+  // preview settings survive switching templates
+  const sample = {contactId: null, value: '5.2%'};
+
+  function drawEditor() {
+    const name = h('input', {class: 'input', type: 'text', value: cur.name, placeholder: 'e.g. Daily rejection alert', oninput: e => { cur.name = e.target.value; }});
+    const newCat = h('input', {class: 'input', type: 'text', placeholder: 'New category name', hidden: true, 'aria-label': 'New category name'});
+    const cat = h('select', {class: 'input', onchange: e => { newCat.hidden = e.target.value !== 'new'; if (!newCat.hidden) newCat.focus(); }},
+      meta.categories.map(c => h('option', {value: c.id}, c.name)), h('option', {value: 'new'}, '+ New category…'));
+    cat.value = cur.category_id;
+    const bodyEl = h('textarea', {class: 'input', rows: 9, value: cur.body, oninput: e => { cur.body = e.target.value; drawPreview(); }});
+
+    const insert = key => {
+      const token = '{{' + key + '}}';
+      const a = bodyEl.selectionStart, b = bodyEl.selectionEnd;
+      bodyEl.setRangeText(token, a, b, 'end');
+      cur.body = bodyEl.value;
+      bodyEl.focus();
+      drawPreview();
+    };
+
+    const save = () => act(async () => {
+      const payload = {name: cur.name, body: cur.body, category_id: cat.value === 'new' ? null : Number(cat.value),
+        new_category: cat.value === 'new' ? newCat.value : ''};
+      const res = await api('POST', '/api/templates' + (cur.id ? '/' + cur.id : ''), payload);
+      toast('Template saved');
+      cur.id = res.id;
+      load(res.id);
+    });
+
+    fill(editorEl, 
+      h('div', {class: 'card-head'}, h('h2', null, cur.id ? 'Edit template' : 'New template'),
+        cur.schedules ? h('span', {class: 'chip'}, 'Used by ' + cur.schedules + (cur.schedules === 1 ? ' schedule' : ' schedules')) : null),
+      h('div', {class: 'card-body'},
+        h('div', {class: 'cols-2'},
+          h('div', {class: 'field'}, h('label', null, 'Template name'), name),
+          h('div', {class: 'field'}, h('label', null, 'Category'), cat, newCat)),
+        h('div', {class: 'field'},
+          h('label', null, 'Message'), bodyEl,
+          h('span', {class: 'hint'}, 'Formatting: *bold*, _italic_, ~strikethrough~')),
+        h('div', {class: 'field'},
+          h('span', {class: 'label'}, 'Insert a placeholder'),
+          h('div', {class: 'chips'}, meta.placeholders.map(p =>
+            h('button', {type: 'button', class: 'chip token', title: p.label + ' · ' + meta.sources[p.source], onclick: () => insert(p.key)}, '{{' + p.key + '}}'))),
+          h('span', {class: 'hint'}, 'Click one to add it where the cursor is. Hover to see what it becomes.')),
+        h('div', {class: 'row'},
+          h('button', {class: 'btn primary', type: 'button', onclick: save}, 'Save template'),
+          cur.id && h('button', {class: 'btn danger', type: 'button', onclick: () => act(async () => {
+            if (!confirm('Delete the template "' + cur.name + '"?')) return;
+            await api('DELETE', '/api/templates/' + cur.id);
+            toast('Template deleted');
+            cur = null;
+            load();
+          })}, 'Delete'))));
+    drawPreview();
+  }
+
+  function drawPreview() {
+    const active = contacts.filter(c => c.active);
+    if (!active.some(c => c.id === sample.contactId)) sample.contactId = active[0] ? active[0].id : null;
+    const contact = active.find(c => c.id === sample.contactId) || {name: 'Abdul Karim', dept: 'Sewing', designation: 'Line Supervisor', phone: '+8801700000000'};
+    const text = renderTemplate(cur.body, meta.placeholders, contact, sample.value);
+    const unknown = unknownTokens(cur.body, meta.placeholders);
+
+    const who = h('select', {class: 'input', onchange: e => { sample.contactId = Number(e.target.value); drawPreview(); }},
+      meta.departments.map(d => {
+        const members = active.filter(c => c.dept_id === d.id);
+        return members.length ? h('optgroup', {label: d.name}, members.map(c => h('option', {value: c.id}, c.name))) : null;
+      }));
+    who.value = sample.contactId;
+    const val = h('input', {class: 'input', type: 'text', value: sample.value});
+    val.addEventListener('input', () => { sample.value = val.value; fill(bubbleHolder, bubbleEl(renderTemplate(cur.body, meta.placeholders, contact, sample.value) || ' ')); });
+    const bubbleHolder = h('div', {class: 'phone'}, bubbleEl(text || ' '));
+
+    const to = h('input', {class: 'input', type: 'tel', placeholder: '+8801712345678', 'aria-label': 'Your WhatsApp number'});
+    const sendBtn = h('button', {class: 'btn', type: 'button', disabled: !meta.live_api, onclick: () => act(async () => {
+      const live = renderTemplate(cur.body, meta.placeholders, contact, sample.value);
+      if (!confirm('Send this preview as a real WhatsApp message to ' + to.value + '?')) return;
+      sendBtn.disabled = true;
+      try { await api('POST', '/api/test-send', {to: to.value, text: live}); toast('Sent to ' + to.value); }
+      finally { sendBtn.disabled = false; }
+    })}, 'Send test');
+
+    fill(previewEl, 
+      h('div', {class: 'card-head'}, h('div', null, h('h2', null, 'Preview'), h('p', null, 'What one contact will receive.'))),
+      h('div', {class: 'card-body'},
+        h('div', {class: 'cols-2'},
+          h('div', {class: 'field'}, h('label', null, 'Preview as'), who),
+          h('div', {class: 'field'}, h('label', null, 'Sample value'), val)),
+        bubbleHolder,
+        unknown.length ? h('div', {class: 'warn'}, unknown.map(k => '{{' + k + '}}').join(', ') +
+          (unknown.length === 1 ? ' is not a placeholder yet, so it will be sent as written. ' : ' are not placeholders yet, so they will be sent as written. '),
+          h('button', {class: 'btn small', type: 'button', onclick: () => placeholderForm({key: unknown[0]})}, 'Create {{' + unknown[0] + '}}')) : null,
+        h('div', {class: 'field', style: 'margin: 16px 0 0'},
+          h('label', null, 'Send this preview to a real number'),
+          h('div', {class: 'row', style: 'flex-wrap: nowrap'}, to, sendBtn),
+          h('span', {class: 'hint'}, meta.live_api
+            ? 'This is the only real send in the demo. It uses your wasenderapi key.'
+            : 'Switched off in this public demo. The working system sends it through the WhatsApp API.'))));
+  }
+
+  // ---- placeholders ----
+  function placeholderForm(p) {
+    p = p || {};
+    formModal({
+      title: p.id ? 'Edit placeholder' : 'New placeholder',
+      fields: [
+        {name: 'key', label: 'Name used in messages', value: p.key, placeholder: 'e.g. target_qty', hint: 'Written in a template as {{name}}. Letters, numbers and _ only.'},
+        {name: 'label', label: 'Description', value: p.label, placeholder: 'e.g. Daily target quantity'},
+        {name: 'source', label: 'Filled with', type: 'select', value: p.source || 'custom', options: Object.entries(meta.sources)},
+        {name: 'default_value', label: 'Text / fallback', value: p.default_value, hint: 'For "Fixed text" this is the text. For the others it is used when the real value is empty.'},
+      ],
+      onSubmit: async v => {
+        const res = await api('POST', '/api/placeholders' + (p.id ? '/' + p.id : ''), v);
+        toast(res.templates_updated ? 'Placeholder saved and ' + res.templates_updated + ' template(s) updated to the new name' : 'Placeholder saved');
+        await load();
+        if (manager) manager.paint();
+      },
+    });
+  }
+
+  let manager = null;
+  function placeholderManager() {
+    const holder = h('div');
+    const paint = () => fill(holder, 
+      h('p', {class: 'muted', style: 'margin-bottom: 10px'}, 'Each placeholder is replaced per contact at send time. Rename one and every template using it is updated.'),
+      h('div', {class: 'table-wrap'}, h('table', {class: 't'},
+        h('thead', null, h('tr', null, h('th', null, 'Placeholder'), h('th', null, 'Description'), h('th', null, 'Filled with'), h('th', null, 'Text / fallback'), h('th'))),
+        h('tbody', null, meta.placeholders.map(p => h('tr', null,
+          h('td', {class: 'token nowrap'}, '{{' + p.key + '}}'),
+          h('td', null, p.label),
+          h('td', null, meta.sources[p.source]),
+          h('td', null, p.default_value || '–'),
+          h('td', {class: 'nowrap'},
+            h('button', {class: 'btn ghost small', type: 'button', onclick: () => placeholderForm(p)}, 'Edit'),
+            h('button', {class: 'btn ghost small danger', type: 'button', onclick: () => act(async () => {
+              if (!confirm('Delete {{' + p.key + '}}?')) return;
+              await api('DELETE', '/api/placeholders/' + p.id);
+              await load();
+              paint();
+            })}, 'Delete'))))))));
+    paint();
+    const m = modal({title: 'Placeholders', wide: true, body: holder, actions: [
+      h('button', {class: 'btn', type: 'button', onclick: () => { manager = null; m.close(); }}, 'Done'),
+      h('button', {class: 'btn primary', type: 'button', onclick: () => placeholderForm()}, 'New placeholder'),
+    ]});
+    manager = {paint};
+  }
+
+  load();
+};
+
+Pages.schedules = async () => {
+  const page = $('#page');
+  let meta, schedules, templates, contacts;
+  const tableEl = h('div', {class: 'card'});
+  // shown Saturday-first; values are Python weekdays (0 = Monday)
+  const DAYS = [[5, 'Sat'], [6, 'Sun'], [0, 'Mon'], [1, 'Tue'], [2, 'Wed'], [3, 'Thu'], [4, 'Fri']];
+
+  page.append(
+    pageHead('Schedules', 'Which template goes to which departments, and when.',
+      h('button', {class: 'btn primary', type: 'button', onclick: () => editor()}, 'New schedule')),
+    tableEl);
+
+  async function load() {
+    await act(async () => {
+      [meta, schedules, templates, contacts] = await Promise.all([
+        api('GET', '/api/meta'), api('GET', '/api/schedules'), api('GET', '/api/templates'), api('GET', '/api/contacts')]);
+      draw();
+    });
+  }
+
+  function draw() {
+    if (!schedules.length) {
+      fill(tableEl, h('div', {class: 'empty'}, 'No schedules yet. Use New schedule to send a template automatically.'));
+      return;
+    }
+    fill(tableEl, h('div', {class: 'table-wrap'}, h('table', {class: 't'},
+      h('thead', null, h('tr', null, h('th', null, 'Schedule'), h('th', null, 'Sends to'), h('th', null, 'When'),
+        h('th', null, 'Next run'), h('th', null, 'Last run'), h('th', null, 'On'), h('th'))),
+      h('tbody', null, schedules.map(s => h('tr', {class: s.enabled ? '' : 'off'},
+        h('td', null, s.name, h('span', {class: 'sub'}, s.template + ' · ' + s.category)),
+        h('td', null, s.depts.length <= 3 ? s.depts.join(', ') : s.depts.length + ' departments',
+          h('span', {class: 'sub'}, s.recipients + ' active contacts')),
+        h('td', null, s.when, h('span', {class: 'sub'}, s.times_label)),
+        h('td', {class: 'nowrap'}, s.enabled ? (s.next_run || 'Nothing upcoming') : 'Paused'),
+        h('td', {class: 'nowrap'}, s.last_run || 'Never'),
+        h('td', null, switchEl(s.enabled, () => act(async () => { await api('POST', '/api/schedules/' + s.id + '/toggle'); load(); }), 'Schedule on: ' + s.name)),
+        h('td', {class: 'nowrap'},
+          h('button', {class: 'btn small', type: 'button', onclick: () => act(async () => {
+            if (!confirm('Run "' + s.name + '" now for ' + s.recipients + ' contacts?\n\nDemo mode: the send is simulated, nothing reaches WhatsApp.')) return;
+            const r = (await api('POST', '/api/schedules/' + s.id + '/send-now')).result;
+            toast('Simulated ' + r.total + ' sends: ' + r.read + ' read, ' + r.delivered + ' delivered, ' + r.failed + ' failed');
+            load();
+          })}, 'Send now'),
+          h('button', {class: 'btn ghost small', type: 'button', onclick: () => editor(s)}, 'Edit'),
+          h('button', {class: 'btn ghost small danger', type: 'button', onclick: () => act(async () => {
+            if (!confirm('Delete the schedule "' + s.name + '"? Its past messages stay in the send log.')) return;
+            await api('DELETE', '/api/schedules/' + s.id);
+            toast('Schedule deleted');
+            load();
+          })}, 'Delete'))))))));
+  }
+
+  function editor(s) {
+    if (!templates.length) return toast('Create a template first', 'error');
+    const st = s ? {id: s.id, name: s.name, template_id: s.template_id, dept_ids: new Set(s.dept_ids), freq: s.freq,
+        days: new Set(s.days), run_date: s.run_date || '', times: s.times.slice(), vals: {...s.vals}, enabled: s.enabled}
+      : {id: null, name: '', template_id: templates[0].id, dept_ids: new Set(), freq: 'weekly',
+        days: new Set([5, 6, 0, 1, 2, 3]), run_date: '', times: ['09:00'], vals: {}, enabled: true};
+    const valueKeys = meta.placeholders.filter(p => p.source === 'value').map(p => p.key);
+    const tpl = () => templates.find(t => t.id === st.template_id);
+    const usesValue = () => valueKeys.some(k => tpl().body.includes('{{' + k + '}}'));
+
+    const whenEl = h('div'), timesEl = h('div', {class: 'row'}), valsEl = h('div'), previewEl = h('div');
+
+    const name = h('input', {class: 'input', type: 'text', value: st.name, placeholder: 'e.g. Rejection alert - floor', oninput: e => { st.name = e.target.value; }});
+    const tplSel = h('select', {class: 'input', onchange: e => { st.template_id = Number(e.target.value); paintVals(); paintPreview(); }},
+      templates.map(t => h('option', {value: t.id}, t.name + ' (' + t.category + ')')));
+    tplSel.value = st.template_id;
+    const deptsEl = h('div', {class: 'chips'}, meta.departments.map(d => {
+      const b = h('button', {type: 'button', class: 'chip' + (st.dept_ids.has(d.id) ? ' on' : ''), 'aria-pressed': st.dept_ids.has(d.id), onclick: () => {
+        st.dept_ids.has(d.id) ? st.dept_ids.delete(d.id) : st.dept_ids.add(d.id);
+        b.classList.toggle('on', st.dept_ids.has(d.id));
+        b.setAttribute('aria-pressed', st.dept_ids.has(d.id));
+        paintVals(); paintPreview();
+      }}, d.name + ' · ' + d.active);
+      return b;
+    }));
+    const freqSel = h('select', {class: 'input', onchange: e => { st.freq = e.target.value; paintWhen(); }},
+      h('option', {value: 'daily'}, 'Every day'), h('option', {value: 'weekly'}, 'On selected weekdays'), h('option', {value: 'once'}, 'One time'));
+    freqSel.value = st.freq;
+
+    function paintWhen() {
+      if (st.freq === 'weekly') {
+        fill(whenEl, h('div', {class: 'field'}, h('span', {class: 'label'}, 'Weekdays'), h('div', {class: 'chips'}, DAYS.map(([v, label]) => {
+          const b = h('button', {type: 'button', class: 'chip' + (st.days.has(v) ? ' on' : ''), 'aria-pressed': st.days.has(v), onclick: () => {
+            st.days.has(v) ? st.days.delete(v) : st.days.add(v);
+            b.classList.toggle('on', st.days.has(v));
+            b.setAttribute('aria-pressed', st.days.has(v));
+          }}, label);
+          return b;
+        }))));
+      } else if (st.freq === 'once') {
+        fill(whenEl, h('div', {class: 'field'}, h('label', null, 'Date'),
+          h('input', {class: 'input', type: 'date', value: st.run_date, style: 'max-width: 200px', oninput: e => { st.run_date = e.target.value; }})));
+      } else {
+        fill(whenEl);
+      }
+    }
+
+    function paintTimes() {
+      fill(timesEl, 
+        st.times.map((t, i) => h('span', {class: 'row', style: 'gap: 2px'},
+          h('input', {class: 'input', type: 'time', value: t, style: 'width: 130px', 'aria-label': 'Send time ' + (i + 1), oninput: e => { st.times[i] = e.target.value; }}),
+          st.times.length > 1 && h('button', {class: 'btn ghost small', type: 'button', 'aria-label': 'Remove time', onclick: () => { st.times.splice(i, 1); paintTimes(); }}, '✕'))),
+        h('button', {class: 'btn small', type: 'button', onclick: () => { st.times.push('16:30'); paintTimes(); }}, 'Add time'));
+    }
+
+    function paintVals() {
+      if (!usesValue()) {
+        fill(valsEl, h('p', {class: 'muted small'}, 'This template has no value placeholder, so there is nothing to fill in.'));
+        return;
+      }
+      const row = (key, label, hint) => [h('label', {class: 'small'}, label),
+        h('input', {class: 'input', type: 'text', value: st.vals[key] || '', placeholder: hint, 'aria-label': 'Value for ' + label,
+          oninput: e => { st.vals[key] = e.target.value; paintPreview(); }})];
+      fill(valsEl, 
+        h('div', {class: 'val-grid'},
+          row('default', 'All departments', 'Used when a department has no value of its own'),
+          meta.departments.filter(d => st.dept_ids.has(d.id)).map(d => row(String(d.id), d.name, 'Same as all departments'))),
+        h('p', {class: 'muted small', style: 'margin-top: 8px'},
+          'Typed by hand in this demo. In production these would be read from your production or quality data just before each send.'));
+    }
+
+    function paintPreview() {
+      const c = contacts.find(x => x.active && st.dept_ids.has(x.dept_id));
+      if (!c) { fill(previewEl, h('p', {class: 'muted small'}, 'Choose a department to preview the message.')); return; }
+      const value = st.vals[String(c.dept_id)] || st.vals.default || '';
+      fill(previewEl, 
+        h('p', {class: 'muted small', style: 'margin-bottom: 6px'}, 'As ' + c.name + ' (' + c.dept + ') will receive it:'),
+        h('div', {class: 'phone', style: 'min-height: 0'}, bubbleEl(renderTemplate(tpl().body, meta.placeholders, c, value))));
+    }
+
+    const save = async () => {
+      try {
+        await api('POST', '/api/schedules' + (st.id ? '/' + st.id : ''), {
+          name: st.name, template_id: st.template_id, dept_ids: [...st.dept_ids], freq: st.freq, days: [...st.days],
+          run_date: st.run_date, times: st.times, vals: usesValue() ? st.vals : {}, enabled: st.enabled});
+        m.close();
+        toast('Schedule saved');
+        load();
+      } catch (e) { m.fail(e.message); }
+    };
+
+    paintWhen(); paintTimes(); paintVals(); paintPreview();
+    const m = modal({
+      title: s ? 'Edit schedule' : 'New schedule', wide: true,
+      body: h('div', null,
+        h('div', {class: 'cols-2'},
+          h('div', {class: 'field'}, h('label', null, 'Schedule name'), name),
+          h('div', {class: 'field'}, h('label', null, 'Template'), tplSel)),
+        h('div', {class: 'field'}, h('span', {class: 'label'}, 'Send to departments'), deptsEl,
+          h('span', {class: 'hint'}, 'The number is how many active contacts each department has.')),
+        h('div', {class: 'cols-2'},
+          h('div', {class: 'field'}, h('label', null, 'Repeat'), freqSel),
+          h('div', {class: 'field'}, h('span', {class: 'label'}, 'Send times'), timesEl)),
+        whenEl,
+        h('div', {class: 'field'}, h('span', {class: 'label'}, 'Value for ' + valueKeys.map(k => '{{' + k + '}}').join(', ')), valsEl),
+        h('div', {class: 'field'}, h('span', {class: 'label'}, 'Preview'), previewEl)),
+      actions: [
+        h('button', {class: 'btn', type: 'button', onclick: () => m.close()}, 'Cancel'),
+        h('button', {class: 'btn primary', type: 'button', onclick: save}, 'Save schedule'),
+      ],
+    });
+  }
+
+  load();
+};
+
+Pages.logs = async () => {
+  const page = $('#page');
+  const meta = await api('GET', '/api/meta');
+  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const state = {q: params.get('q') || '', status: params.get('status') || '', dept: params.get('dept') || '',
+    category: params.get('category') || '', mode: params.get('mode') || ''};
+  let rows = [], total = 0;
+  const tableEl = h('div', {class: 'card'});
+  const countEl = h('span', {class: 'muted'});
+
+  const select = (key, all, options) => {
+    const el = h('select', {class: 'input', 'aria-label': all, onchange: e => { state[key] = e.target.value; load(true); }},
+      h('option', {value: ''}, all), options.map(([v, l]) => h('option', {value: v}, l)));
+    el.value = state[key];
+    return el;
+  };
+  let timer;
+  page.append(
+    pageHead('Send log', 'Every message the system has sent, newest first.'),
+    h('div', {class: 'filters'},
+      h('input', {class: 'input', type: 'search', placeholder: 'Search name, phone or message', value: state.q, style: 'width: 260px',
+        'aria-label': 'Search the log', oninput: e => { state.q = e.target.value; clearTimeout(timer); timer = setTimeout(() => load(true), 250); }}),
+      select('status', 'Any status', [['read', 'Read'], ['delivered', 'Delivered'], ['failed', 'Failed']]),
+      select('dept', 'All departments', meta.departments.map(d => [d.id, d.name])),
+      select('category', 'All categories', meta.categories.map(c => [c.id, c.name])),
+      select('mode', 'Scheduled and manual', [['scheduled', 'Scheduled'], ['manual', 'Manual']]),
+      countEl),
+    tableEl);
+
+  async function load(reset) {
+    await act(async () => {
+      const res = await api('GET', '/api/logs?' + new URLSearchParams({...state, offset: reset ? 0 : rows.length}));
+      rows = reset ? res.rows : rows.concat(res.rows);
+      total = res.total;
+      draw();
+    });
+  }
+
+  function draw() {
+    countEl.textContent = num(total) + (total === 1 ? ' message' : ' messages');
+    if (!rows.length) {
+      fill(tableEl, h('div', {class: 'empty'}, 'No messages match these filters.'));
+      return;
+    }
+    fill(tableEl, 
+      h('div', {class: 'table-wrap'}, h('table', {class: 't'},
+        h('thead', null, h('tr', null, h('th', null, 'Sent'), h('th', null, 'Contact'), h('th', null, 'Department'),
+          h('th', null, 'Template'), h('th', null, 'Message'), h('th', null, 'Status'))),
+        h('tbody', null, rows.map(r => h('tr', null,
+          h('td', {class: 'nowrap'}, fmtTime(r.sent_at), h('span', {class: 'sub'}, r.mode === 'manual' ? 'Manual' : 'Scheduled')),
+          h('td', null, r.contact_name, h('span', {class: 'sub token'}, r.phone)),
+          h('td', null, r.dept),
+          h('td', null, r.template, h('span', {class: 'sub'}, r.category)),
+          h('td', {style: 'max-width: 340px; white-space: pre-line', class: 'small', innerHTML: waFormat(r.body)}),
+          h('td', null, statusEl(r.status), r.error && h('span', {class: 'sub'}, r.error))))))),
+      rows.length < total && h('div', {style: 'padding: 12px; text-align: center; border-top: 1px solid var(--line)'},
+        h('button', {class: 'btn', type: 'button', onclick: () => load(false)}, 'Show 100 more')));
+  }
+
+  load(true);
+};
+
+// ---- one file, five pages: #dashboard, #contacts, #templates, #schedules, #logs ----
+function route() {
+  const wanted = location.hash.slice(1).split('?')[0];
+  const name = Pages[wanted] ? wanted : 'dashboard';
+  window.onresize = null;
+  Charts.hideTip();
+  document.querySelectorAll('.overlay').forEach(el => el.remove());
+  document.querySelectorAll('.side nav a').forEach(a => {
+    const on = a.dataset.page === name;
+    a.classList.toggle('active', on);
+    if (on) { a.setAttribute('aria-current', 'page'); document.title = a.textContent + ' · WhatsApp Automation (demo)'; }
+    else a.removeAttribute('aria-current');
+  });
+  $('#page').replaceChildren();
+  $('main').scrollTop = 0;
+  Pages[name]();
+}
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
